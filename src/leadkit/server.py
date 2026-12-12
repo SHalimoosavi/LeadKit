@@ -316,6 +316,12 @@ class _Handler(BaseHTTPRequestHandler):
                         return
                     settings = _guard_settings(self.server.config)
                     guard = OutreachGuard(**settings)
+                    if language not in ("en", "hinglish", "hi", "te"):
+                        raise ValueError("Language must be en, hinglish, hi or te")
+                    if not filter_suppressed([lead], load_suppression()):
+                        guard.cancel_reservation(lead)
+                        self._send_json(200, {"draft": None, "blocked": True, "reserved": False})
+                        return
                     existing_draft = guard.get_reservation(lead)
                     if existing_draft:
                         self._send_json(200, {"draft": existing_draft, "blocked": False, "reserved": True})
@@ -323,8 +329,6 @@ class _Handler(BaseHTTPRequestHandler):
                     general = self.server.config.get("general", {})
                     pitch_lead = dict(lead)
                     pitch_lead["status"] = "no_website" if not str(lead.get("website", "")).strip() else "live"
-                    if language not in ("en", "hinglish", "hi", "te"):
-                        raise ValueError("Language must be en, hinglish, hi or te")
                     drafts = prepare_pitches(
                         [pitch_lead], sender, brand, language=language,
                         country_code=str(general.get("country_code", "91")), min_score=0,
