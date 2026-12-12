@@ -10,3 +10,17 @@ data/
 leads.csv
 audit.csv
 pitches.csv
+
+# Local databases, credentials, and configuration
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.*
+leadkit.toml
+
+# Lead exports and generated outreach state
+lead-*.csv
+lead-*.json
+leads*.csv
+leads*.json
