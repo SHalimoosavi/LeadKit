@@ -186,7 +186,7 @@ class SafeAuditor:
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
-                    break
+                    raise
                 try:
                     delay = min(30.0, float(exc.headers.get("Retry-After", 2 ** attempt)))
                 except (TypeError, ValueError):
