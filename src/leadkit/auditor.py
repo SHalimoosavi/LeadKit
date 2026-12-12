@@ -296,7 +296,12 @@ class SafeAuditor:
                         ) from exc
                     # Explicit opt-in: read-only GET, pinned IP, hostname SNI/Host, no credentials.
                     insecure_used = True
-                    response_data = self._request_once(parsed, connect_ip, insecure=True)
+                    try:
+                        response_data = self._request_once(parsed, connect_ip, insecure=True)
+                    except ssl.SSLError as probe_exc:
+                        raise TLSVerificationError(
+                            "Explicit insecure probe failed for {}: {}".format(current_url, probe_exc)
+                        ) from probe_exc
                 except (OSError, http.client.HTTPException, ValueError) as exc:
                     last_error = exc
                     if attempt >= self.retries:
@@ -334,7 +339,7 @@ class SafeAuditor:
             robots_url = origin + "/robots.txt"
             parser = urllib.robotparser.RobotFileParser(robots_url)
             try:
-                _, text, status, _, _ = self._open(robots_url)
+                _, text, status, _, _, _ = self._open(robots_url)
                 if status >= 500:
                     parser.parse(["User-agent: *", "Disallow: /"])
                 else:
@@ -344,19 +349,21 @@ class SafeAuditor:
                     parser.parse(["User-agent: *", "Allow: /"])
                 else:
                     parser.parse(["User-agent: *", "Disallow: /"])
+            except TLSVerificationError:
+                raise
             except (AuditError, OSError):
                 parser.parse(["User-agent: *", "Disallow: /"])
             self.robots_cache[origin] = parser
         return self.robots_cache[origin].can_fetch(self.user_agent, url)
 
     def fetch(self, url: str) -> Dict[str, Any]:
-        parsed = validate_url(url, self.allow_local)
+        parsed = _parse_url(url)
         if not self._robots_allowed(url):
             raise AuditError("Blocked by robots.txt")
-        raw, html, status, elapsed, final_url = self._open(url)
+        raw, html, status, elapsed, final_url, insecure_used = self._open(url)
         return {"ok": 200 <= status < 400, "html": html, "bytes": len(raw),
-                "status_code": status, "final_url": url, "secs": round(elapsed, 2),
-                "scheme": parsed.scheme}
+                "status_code": status, "final_url": final_url, "secs": round(elapsed, 2),
+                "scheme": parsed.scheme, "insecure_probe": insecure_used}
 
 
 def classify_website(website: str) -> Tuple[str, str]:
