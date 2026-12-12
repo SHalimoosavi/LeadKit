@@ -29,12 +29,12 @@ def test_export_and_stats_use_sqlite_database(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     db = str(tmp_path / "leads.sqlite3")
     with LeadStore(db) as store:
-        store.upsert({"name": "Dental One", "phone": "9876543210",
+        store.upsert({"name": "Dental One", "phone": "+91 00000 00001",
                       "city": "Warangal", "category": "dentist", "source": "osm"})
-        store.upsert({"name": "Gym One", "phone": "9876543211",
+        store.upsert({"name": "Gym One", "phone": "+91 00000 00002",
                       "city": "Warangal", "category": "gym", "source": "osm"})
     (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "suppression.txt").write_text("9876543210\n", encoding="utf-8")
+    (tmp_path / "data" / "suppression.txt").write_text("+91 00000 00001\n", encoding="utf-8")
     out = tmp_path / "dashboard.json"
     assert main(["export", "--dashboard", str(out), "--db", db]) == 0
     payload = json.loads(out.read_text(encoding="utf-8"))
