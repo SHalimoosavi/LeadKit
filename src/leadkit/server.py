@@ -170,7 +170,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             if method == "GET" and path == "/api/leads":
                 query = urllib.parse.parse_qs(parsed.query)
-                limit = int(query.get("limit", ["0"])[0])
+                limit = max(0, min(500, int(query.get("limit", ["0"])[0])))
                 with LeadStore(self.server.db_path) as store:
                     rows = filter_suppressed(store.list_leads(limit), load_suppression())
                 self._send_json(200, {"leads": rows})
@@ -251,8 +251,10 @@ class _Handler(BaseHTTPRequestHandler):
                         return
                     settings = _guard_settings(self.server.config)
                     general = self.server.config.get("general", {})
+                    pitch_lead = dict(lead)
+                    pitch_lead["status"] = "no_website" if not str(lead.get("website", "")).strip() else "live"
                     drafts = prepare_pitches(
-                        [lead], sender, brand, language,
+                        [pitch_lead], sender, brand,
                         str(general.get("country_code", "91")), min_score=0,
                         suppressed=load_suppression(), **settings)
                     self._send_json(200, {"draft": drafts[0] if drafts else None,
