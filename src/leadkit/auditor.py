@@ -54,7 +54,7 @@ def validate_url(url: str, allow_local: bool = False) -> urllib.parse.ParseResul
         if not addresses:
             raise AuditError("Hostname resolved to no addresses")
         for address in addresses:
-            ip = ipaddress.ip_address(address[4][0].split("%", 1)[0])
+            ip = ipaddress.ip_address(str(address[4][0]).split("%", 1)[0])
             if not ip.is_global:
                 raise AuditError("Blocked non-public destination: {}".format(ip))
     return parsed
@@ -209,14 +209,14 @@ class SafeAuditor:
             try:
                 _, text, status, _, _ = self._open(robots_url)
                 if status >= 500:
-                    parser.disallow_all = True
+                    parser.parse(["User-agent: *", "Disallow: /"])
                 else:
                     parser.parse(text.splitlines())
             except urllib.error.HTTPError as exc:
                 if 400 <= exc.code < 500:
-                    parser.allow_all = True
+                    parser.parse(["User-agent: *", "Allow: /"])
                 else:
-                    parser.disallow_all = True
+                    parser.parse(["User-agent: *", "Disallow: /"])
             except (AuditError, OSError):
                 parser.disallow_all = True
             self.robots_cache[origin] = parser
