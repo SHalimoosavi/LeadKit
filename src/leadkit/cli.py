@@ -17,7 +17,7 @@ from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
 from .suppression import filter_suppressed, load_suppression, update_suppression
 from .pipeline import run_pipeline
-from .auto_engine import AutoEngineError, export_dashboard, run_auto
+from .auto_engine import export_dashboard, run_auto
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
