@@ -45,3 +45,15 @@ def test_discover_csv_import_uses_normalized_schema(tmp_path, monkeypatch):
         row = next(csv.DictReader(stream))
     assert row["name"] == "Dental One"
     assert row["category"] == "dentist"
+
+def test_discover_cli_radius_flag_overrides_toml(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "leadkit.toml").write_text("[discovery]\\nradius_km = 23\\n", encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(cli, "discover_osm", lambda city, category, radius: seen.append(radius) or [])
+    assert main(["--config", "leadkit.toml", "discover", "--city", "Warangal",
+                 "--category", "dentist", "--out", "from-config.csv"]) == 0
+    assert seen[-1] == 23
+    assert main(["--config", "leadkit.toml", "discover", "--city", "Warangal",
+                 "--category", "dentist", "--radius", "5", "--out", "from-flag.csv"]) == 0
+    assert seen[-1] == 5
