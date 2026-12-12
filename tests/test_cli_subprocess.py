@@ -16,6 +16,7 @@ import pytest
     ("export", "--help"),
     ("suppress", "--help"),
     ("stats", "--help"),
+    ("serve", "--help"),
 ])
 def test_cli_help_runs_in_a_fresh_process(arguments):
     result = subprocess.run(
