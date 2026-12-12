@@ -152,6 +152,15 @@ class OutreachGuard:
                 remaining -= 1
             return selected
 
+    def daily_status(self) -> Dict[str, int]:
+        """Return today's cap usage while holding the same cross-process state lock."""
+        with self._state_lock():
+            state = self._state()
+            today = date.today().isoformat()
+            sent_today = int(state.get("daily", {}).get(today, 0) or 0)
+            return {"daily_cap": self.daily_cap, "sent_today": sent_today,
+                    "remaining": max(0, self.daily_cap - sent_today)}
+
     def record_sent(self, lead: Mapping[str, object]) -> None:
         with self._state_lock():
             state = self._state()

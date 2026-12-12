@@ -195,3 +195,21 @@ def test_discover_and_suppress_validation_errors(running_server):
     assert status == 400 and "City and category" in body["error"]
     status, body, _headers = call(base, "/api/suppress", token, "POST", {})
     assert status == 400 and "action" in body["error"]
+
+
+def test_dashboard_today_settings_suppression_and_import_api(running_server):
+    base, token, _server = running_server
+    status, saved, _headers = call(base, "/api/settings", token, "POST", {"daily_cap": 2})
+    assert status == 200 and saved["daily_cap"] == 2
+    status, today, _headers = call(base, "/api/today", token)
+    assert status == 200
+    assert today["daily"]["daily_cap"] == 2
+    status, imported, _headers = call(
+        base, "/api/import", token, "POST",
+        {"leads": [{"name": "Imported Demo", "city": "Warangal",
+                    "category": "dentist", "phone": "+91 00000 00001"}]})
+    assert status == 200 and imported["imported"] == 1
+    status, listing, _headers = call(base, "/api/leads", token)
+    assert status == 200 and listing["leads"][0]["name"] == "Imported Demo"
+    status, suppression, _headers = call(base, "/api/suppress", token)
+    assert status == 200 and isinstance(suppression["values"], list)

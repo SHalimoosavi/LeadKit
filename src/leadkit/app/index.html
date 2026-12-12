@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0E8A7D">
 <meta name="color-scheme" content="light dark">
-<title>LeadKit — Local dashboard</title>
-<style>
-:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f2a43;background:#eef3f1}
-body{max-width:48rem;margin:0 auto;padding:2rem 1.25rem;line-height:1.55}
-main{background:#fff;border:1px solid #d7e1de;border-radius:1rem;padding:1.5rem}
-h1{margin-top:0;color:#0e8a7d}
-@media(prefers-color-scheme:dark){:root{color:#eef3f1;background:#101820}main{background:#1a2731;border-color:#354652}}
-</style>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="icon" href="/app/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app/styles.css">
+<title>LeadKit — Local workspace</title>
 </head>
-<body><main><h1>LeadKit</h1><p>The authenticated local dashboard service is running. The dashboard interface is delivered in Phase 7b.</p></main></body>
+<body>
+<a class="skip-link" href="#app">Skip to content</a>
+<div id="app" class="app-shell" aria-live="polite"></div>
+<script type="module" src="/app/app.js"></script>
+</body>
 </html>

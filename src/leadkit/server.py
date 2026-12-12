@@ -167,6 +167,19 @@ class _Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/api/health":
                 self._send_json(200, {"ok": True, "service": "LeadKit local API"})
                 return
+            if method == "GET" and path == "/api/suppress":
+                self._send_json(200, {"values": sorted(load_suppression())})
+                return
+            if method == "GET" and path == "/api/today":
+                settings = _guard_settings(self.server.config)
+                guard = OutreachGuard(**settings)
+                daily = guard.daily_status()
+                with LeadStore(self.server.db_path) as store:
+                    rows = filter_suppressed(store.list_leads(), load_suppression())
+                eligible = guard.filter(rows)
+                self._send_json(200, {"daily": daily,
+                                      "next_lead": eligible[0] if eligible else None})
+                return
             if method == "GET" and path == "/api/leads":
                 query = urllib.parse.parse_qs(parsed.query)
                 limit = max(0, min(500, int(query.get("limit", ["0"])[0])))
@@ -198,6 +211,33 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             if method == "POST":
                 payload = self._read_json()
+                if path == "/api/settings":
+                    daily_cap = int(payload.get("daily_cap", 30))
+                    if daily_cap < 1 or daily_cap > 500:
+                        raise ValueError("Daily cap must be between 1 and 500")
+                    outreach_config = self.server.config.setdefault("outreach", {})
+                    outreach_config["daily_cap"] = daily_cap
+                    self._send_json(200, {"saved": True, "daily_cap": daily_cap})
+                    return
+                if path == "/api/import":
+                    incoming = payload.get("leads")
+                    if not isinstance(incoming, list) or len(incoming) > 500:
+                        raise ValueError("Import must contain a leads array with at most 500 rows")
+                    safe_rows = filter_suppressed(
+                        [row for row in incoming if isinstance(row, dict) and str(row.get("name", "")).strip()],
+                        load_suppression())
+                    stored = []
+                    with LeadStore(self.server.db_path) as store:
+                        for row in safe_rows:
+                            item = dict(row)
+                            status = str(item.get("status", "new")).lower()
+                            item.update({"kind": str(item.get("kind", "supply")),
+                                         "source": "import", "status": status if status in ALLOWED_STATUSES else "new",
+                                         "score": int(item.get("score", 0) or 0),
+                                         "title": item.get("title") or item.get("name", "")})
+                            stored.append(store.upsert(item))
+                    self._send_json(200, {"imported": len(stored), "ids": stored})
+                    return
                 if path == "/api/discover":
                     city = str(payload.get("city", "")).strip()
                     category = str(payload.get("category", "")).strip()
