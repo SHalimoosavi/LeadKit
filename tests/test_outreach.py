@@ -1,0 +1,52 @@
+import json
+
+from leadkit.outreach import OPTOUT, build_message, prepare_pitches, walk_pitches
+from leadkit.suppression import canonical, filter_suppressed, load_suppression, update_suppression
+
+
+def sample_lead():
+    return {"name": "Example Dental", "phone": "+91 9876543210", "email": "",
+            "status": "no_website", "score": 100, "host": "", "issues": []}
+
+
+def test_every_template_has_mandatory_optout_line():
+    lead = sample_lead()
+    for language, line in OPTOUT.items():
+        message = build_message(lead, "Ali", "Studio", language)
+        assert message is not None
+        assert line in message
+
+
+def test_pitch_suppression_and_wa_link():
+    lead = sample_lead()
+    pitches = prepare_pitches([lead], "Ali", "Studio")
+    assert len(pitches) == 1
+    assert pitches[0]["wa_link"].startswith("https://wa.me/919876543210?")
+    suppressed = prepare_pitches([lead], "Ali", "Studio", suppressed={"919876543210"})
+    assert suppressed == []
+
+
+def test_suppression_normalizes_phone_and_filters(tmp_path):
+    path = str(tmp_path / "data" / "suppression.txt")
+    update_suppression("add", "+91 98765 43210", path)
+    values = load_suppression(path)
+    assert "919876543210" in values
+    assert filter_suppressed([sample_lead()], values) == []
+    assert canonical("A@EXAMPLE.COM") == "a@example.com"
+
+
+def test_walk_mode_enforces_daily_cap_and_cooldown(tmp_path, monkeypatch):
+    monkeypatch.setattr("leadkit.outreach.shutil.which", lambda command: None)
+    state_path = tmp_path / "state.json"
+    rows = [
+        {"name": "One", "key": "one", "wa_link": "https://wa.me/919876543210",
+         "score": 100, "message": "Hi"},
+        {"name": "Two", "key": "two", "wa_link": "https://wa.me/919876543211",
+         "score": 90, "message": "Hi"},
+    ]
+    assert walk_pitches(rows, str(state_path), daily_cap=1, input_fn=lambda prompt: "") == 1
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert list(state["sent"]) == ["one"]
+    assert sum(state["daily"].values()) == 1
+    assert walk_pitches(rows[:1], str(state_path), daily_cap=30,
+                        input_fn=lambda prompt: "") == 0

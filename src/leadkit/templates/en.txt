@@ -1,0 +1,5 @@
+Hi {name}, I'm {sender} from {brand}. {hook}
+
+{ask}
+
+{opt_out}

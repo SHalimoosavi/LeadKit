@@ -25,3 +25,11 @@
 - Add same-domain mailto discovery (maximum two contact/about pages), social links, favicon, hreflang and malformed tel/WhatsApp link checks.
 - Add configurable issue weights, SQLite TTL caching and per-lead persistence for interrupted-run resumption.
 - Add optional PageSpeed Insights lookup when a user-provided key is explicitly configured.
+
+## Unreleased — Phase 4
+
+- Add editable English, Hinglish, Hindi and Telugu outreach templates with mandatory opt-out wording.
+- Add accessible, dark-mode-aware, self-contained noindex demo pages for clinic, restaurant, salon, gym, coaching and generic niches.
+- Add local suppression matching by phone, email and lead ID across discovery, audit, demo, pitch and stats.
+- Add manual WhatsApp walk mode with a default 30-confirmation daily cap and 30-day per-lead cooldown.
+- Keep all outreach human initiated; LeadKit only opens a draft link and never presses Send.
