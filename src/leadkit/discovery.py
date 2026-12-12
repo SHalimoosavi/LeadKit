@@ -48,6 +48,12 @@ _mirror_cooldowns: Dict[str, float] = {}
 class DiscoveryError(RuntimeError):
     """Raised when a discovery provider cannot return usable results."""
 
+    def __init__(self, message: str, status: Optional[int] = None,
+                 retry_after: Optional[float] = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
 
 def _body_excerpt(raw: bytes) -> str:
     text = raw[:200].decode("utf-8", errors="replace")
@@ -66,10 +72,16 @@ def _request(url: str, data: Optional[bytes], timeout: int,
             status = int(getattr(response, "status", 200))
             raw = response.read(8_000_000)
     except urllib.error.HTTPError as exc:
-        raw = exc.read(8_000_000)
-        raise DiscoveryError("{} HTTP {}: {}".format(url, exc.code, _body_excerpt(raw))) from exc
+        try:
+            raw = exc.read(8_000_000)
+        except (AttributeError, KeyError, OSError):
+            raw = b""
+        raise DiscoveryError("{} HTTP {}: {}".format(url, exc.code, _body_excerpt(raw)),
+                             status=exc.code,
+                             retry_after=_retry_after(exc) if exc.code == 429 else None) from exc
     if status != 200:
-        raise DiscoveryError("{} HTTP {}: {}".format(url, status, _body_excerpt(raw)))
+        raise DiscoveryError("{} HTTP {}: {}".format(url, status, _body_excerpt(raw)),
+                             status=status)
     return raw
 
 
@@ -130,7 +142,8 @@ class OSMDiscovery:
 
     @staticmethod
     def _provider_error(provider: str, status: int, raw: bytes) -> DiscoveryError:
-        return DiscoveryError("{} HTTP {}: {}".format(provider, status, _body_excerpt(raw)))
+        return DiscoveryError("{} HTTP {}: {}".format(provider, status, _body_excerpt(raw)),
+                              status=status)
 
     def geocode(self, city: str) -> Tuple[float, float, str]:
         if not city.strip():
@@ -155,7 +168,8 @@ class OSMDiscovery:
             except (OSError, DiscoveryError) as exc:
                 last_error = exc
                 if attempt < 2:
-                    self.sleeper(_backoff(attempt, self.jitter))
+                    delay = exc.retry_after if isinstance(exc, DiscoveryError) and exc.retry_after else _backoff(attempt, self.jitter)
+                    self.sleeper(delay)
         if raw is None:
             raise DiscoveryError("Nominatim geocoding failed: {}".format(last_error))
         try:
@@ -280,7 +294,8 @@ class OSMDiscovery:
                     if not retryable or attempt == 2:
                         failed = True
                         break
-                    self.sleeper(_backoff(attempt, self.jitter))
+                    delay = exc.retry_after if isinstance(exc, DiscoveryError) and exc.retry_after else _backoff(attempt, self.jitter)
+                    self.sleeper(delay)
             if failed:
                 _mirror_cooldowns[mirror] = time.monotonic() + self.cooldown_seconds
         if cached is not None:
@@ -352,7 +367,7 @@ def doctor_network_checks(mirrors: Sequence[str] = OVERPASS_MIRRORS) -> List[Tup
     """Perform small real reachability checks without parsing or storing lead data."""
     checks: List[Tuple[str, Optional[int], float, str]] = []
     _rate_limit_nominatim()
-    targets = [(NOMINATIM_URL + "?" + urllib.parse.urlencode(
+    targets: List[Tuple[str, Optional[bytes]]] = [(NOMINATIM_URL + "?" + urllib.parse.urlencode(
         {"q": "Hyderabad", "format": "jsonv2", "limit": 1}), None)]
     query = "[out:json][timeout:5];node(0,0,0,0);out;"
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
