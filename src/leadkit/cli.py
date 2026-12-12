@@ -31,7 +31,7 @@ def _parser() -> argparse.ArgumentParser:
     discover = sub.add_parser("discover", help="discover businesses without a listed website")
     discover.add_argument("--city")
     discover.add_argument("--category")
-    discover.add_argument("--radius", type=float, default=15)
+    discover.add_argument("--radius", type=float, default=None)
     discover.add_argument("--csv", dest="csv_path")
     discover.add_argument("--provider", choices=("osm", "google-places"), default="osm")
     discover.add_argument("--api-key", default=None, help="Google Places API key; optional provider only")
@@ -271,11 +271,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("Pipeline complete: {}".format(", ".join("{}={}".format(k, v) for k, v in summary.items())))
             return 0
         if args.command == "discover":
+            discovery_config = settings.get("discovery", {})
+            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
             if args.dry_run and not args.csv_path:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
                 print("Dry run: would discover {} in {} within {} km; no network or files.".format(
-                    args.category, args.city, args.radius))
+                    args.category, args.city, radius))
                 return 0
             if args.csv_path:
                 rows = read_leads(args.csv_path)
@@ -283,10 +285,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
                 if args.provider == "osm":
-                    rows = discover_osm(args.city, args.category, args.radius)
+                    rows = discover_osm(args.city, args.category, radius)
                 else:
                     key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
-                    rows = discover_google_places(args.city, args.category, args.radius, key)
+                    rows = discover_google_places(args.city, args.category, radius, key)
             rows = filter_suppressed(rows, load_suppression())
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads found; no output written.".format(len(rows)))
