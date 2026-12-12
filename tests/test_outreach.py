@@ -3,6 +3,7 @@ from datetime import date
 from time import time
 
 from leadkit.outreach import OPTOUT, build_message, prepare_pitches, walk_pitches
+from leadkit.outreach_guard import OutreachGuard
 from leadkit.suppression import canonical, filter_suppressed, load_suppression, update_suppression
 
 
@@ -50,6 +51,11 @@ def test_pitch_generation_never_links_suppressed_or_over_cap_leads(tmp_path):
     over_cap = prepare_pitches([first], "Ali", "Studio",
                                state_path=str(state_path), daily_cap=1)
     assert over_cap == []
+
+
+def test_walk_guard_rechecks_suppression_by_prepared_key(tmp_path):
+    guard = OutreachGuard(suppressed={"lead-123"}, state_path=str(tmp_path / "state.json"))
+    assert not guard.is_allowed({"key": "lead-123", "wa_link": "https://wa.me/123"})
 
 
 def test_suppression_normalizes_phone_and_filters(tmp_path):

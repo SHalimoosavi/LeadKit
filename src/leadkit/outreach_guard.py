@@ -52,9 +52,9 @@ class OutreachGuard:
 
     def _blocked(self, lead: Mapping[str, object], state: Mapping[str, Any],
                  check_daily: bool = True) -> bool:
-        if lead_keys(lead) & self.suppressed:
-            return True
         key = self._key(lead)
+        if lead_keys(lead) & self.suppressed or key in self.suppressed:
+            return True
         if not key:
             return True
         today = date.today().isoformat()
