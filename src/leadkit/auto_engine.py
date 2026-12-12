@@ -212,10 +212,12 @@ def _fingerprint(lead: Mapping[str, Any]) -> str:
     domain = _domain(lead.get("website") or lead.get("domain"))
     if phone or domain:
         identity = "|".join((name, phone, domain))
+    elif name and _text(lead.get("kind")) == "demand":
+        description = re.sub(r"\\W+", " ", _text(lead.get("description")).casefold())[:160]
+        identity = "|".join((name, _text(lead.get("title")).casefold(), description))
     elif name:
         identity = "|".join((name, _text(lead.get("city")).casefold(),
-                             _text(lead.get("category")).casefold(),
-                             _text(lead.get("title")).casefold()))
+                             _text(lead.get("category")).casefold()))
     else:
         identity = _text(lead.get("url") or lead.get("source_url")).casefold()
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
