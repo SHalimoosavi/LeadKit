@@ -16,3 +16,12 @@
 - Add Apify/Outscraper-style CSV aliases and spreadsheet formula-injection protection.
 - Add an explicit opt-in Google Places provider requiring the user's own API key.
 - Connect discover and CSV import to the packaged CLI.
+
+## Unreleased — Phase 3
+
+- Add public-IP validation, HTTP/HTTPS-only fetching, safe redirect validation, response size caps and verified TLS defaults.
+- Add per-host throttling, bounded retries and robots.txt enforcement.
+- Add SPA detection to avoid false H1 and CTA issues on JavaScript-rendered pages.
+- Add same-domain mailto discovery (maximum two contact/about pages), social links, favicon, hreflang and malformed tel/WhatsApp link checks.
+- Add configurable issue weights, SQLite TTL caching and per-lead persistence for interrupted-run resumption.
+- Add optional PageSpeed Insights lookup when a user-provided key is explicitly configured.
