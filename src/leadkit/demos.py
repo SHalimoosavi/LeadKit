@@ -1,7 +1,6 @@
 """Self-contained, accessible niche demo-page generation."""
 from __future__ import annotations
 import html
-import os
 import re
 from pathlib import Path
 from typing import Dict, Iterable, Mapping, Tuple
