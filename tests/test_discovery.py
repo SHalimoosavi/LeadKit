@@ -8,8 +8,10 @@ from leadkit.discovery import DiscoveryError, OSMDiscovery
 
 def test_build_query_includes_nodes_ways_and_missing_website_filter():
     query = OSMDiscovery.build_query(17.98, 79.59, 15, "dentist")
-    assert 'node(around:15000,17.98,79.59)' in query
-    assert 'way(around:15000,17.98,79.59)' in query
+    assert query.startswith("[out:json][timeout:25]")
+    assert "node(" in query and "way(" in query
+    assert "around:" not in query
+    assert "out center tags;" in query
     assert '[!"website"]' in query
     assert '[!"contact:website"]' in query
 
@@ -38,8 +40,7 @@ def test_osm_discovery_dedupes_by_name_phone_and_location(monkeypatch):
     assert len(leads) == 2
     assert leads[0]["name"] == leads[1]["name"] == "Fictional Dental Demo One"
     assert leads[0]["phone"] == leads[1]["phone"] == "+91 00000 00001"
-    assert {lead["address"] for lead in leads} == {
-        "Main Road, Warangal", "Market Road, Warangal"}
+    assert {lead["address"] for lead in leads} == {"Main Road, Warangal", "Market Road, Warangal"}
     assert {lead["latitude"] for lead in leads} == {"17.9812", "17.9842"}
     assert all("openstreetmap.org" in lead["maps_url"] for lead in leads)
 

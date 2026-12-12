@@ -39,3 +39,53 @@ def test_python_module_entrypoint(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         runpy.run_module("leadkit.__main__", run_name="__main__")
     assert exc.value.code == 0
+
+
+
+def test_stats_without_data_is_helpful_and_successful(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["stats"]) == 0
+    output = capsys.readouterr().out
+    assert "No leads yet." in output
+    assert "leadkit discover --city ... --category ..." in output
+
+
+def test_doctor_offline_skips_network(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    import leadkit.cli as cli
+    monkeypatch.setattr(cli, "doctor_network_checks", lambda *a: (_ for _ in ()).throw(AssertionError("network called")))
+    assert main(["doctor", "--offline"]) == 0
+    output = capsys.readouterr().out
+    assert "Python:" in output
+    assert "Config:" in output
+    assert "Data directory: writable" in output
+    assert "SQLite: available" in output
+    assert "Network: skipped" in output
+
+
+def test_doctor_online_uses_offline_stubbed_checks(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    import leadkit.cli as cli
+    monkeypatch.setattr(cli, "doctor_network_checks", lambda mirrors: [
+        ("https://nominatim.openstreetmap.org/search", 200, 12.5, "reachable"),
+        ("https://overpass.example/api", 503, 23.0, "HTTP 503: unavailable"),
+    ])
+    assert main(["doctor"]) == 0
+    output = capsys.readouterr().out
+    assert "HTTP 200" in output and "12 ms" in output
+    assert "HTTP 503" in output and "23 ms" in output
+
+
+def test_discover_writes_output_and_reports_counts(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    import leadkit.cli as cli
+    monkeypatch.setattr(cli, "discover_osm", lambda city, category, radius: [
+        {"name": "Clinic A", "website": "", "phone": "111"},
+        {"name": "Clinic B", "website": "https://example.invalid", "phone": "222"},
+    ])
+    assert main(["discover", "--city", "Warangal", "--category", "dentist"]) == 0
+    assert (tmp_path / "leads.csv").is_file()
+    output = capsys.readouterr().out
+    assert "Found 2 businesses" in output
+    assert "1 have no website" in output
+    assert "leads.csv" in output
