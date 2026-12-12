@@ -21,7 +21,7 @@ def test_pitch_suppression_and_wa_link():
     lead = sample_lead()
     pitches = prepare_pitches([lead], "Ali", "Studio")
     assert len(pitches) == 1
-    assert pitches[0]["wa_link"].startswith("https://wa.me/+91 00000 00001?")
+    assert pitches[0]["wa_link"].startswith("https://wa.me/910000000001?")
     suppressed = prepare_pitches([lead], "Ali", "Studio", suppressed={"+91 00000 00001"})
     assert suppressed == []
 
@@ -30,7 +30,7 @@ def test_suppression_normalizes_phone_and_filters(tmp_path):
     path = str(tmp_path / "data" / "suppression.txt")
     update_suppression("add", "+91 00000 00001", path)
     values = load_suppression(path)
-    assert "+91 00000 00001" in values
+    assert "910000000001" in values
     assert filter_suppressed([sample_lead()], values) == []
     assert canonical("A@EXAMPLE.INVALID") == "a@example.invalid"
 
