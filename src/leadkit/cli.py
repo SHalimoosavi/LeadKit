@@ -223,11 +223,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "stats":
             if args.db:
                 with LeadStore(args.db) as store:
-                    summary = store.stats()
-                print("Leads: {}".format(summary["total"]))
-                for kind, count in sorted(summary["by_kind"].items()):
+                    rows = filter_suppressed(store.list_leads(), load_suppression())
+                by_kind: Dict[str, int] = {}
+                by_source: Dict[str, int] = {}
+                for row in rows:
+                    kind = str(row.get("kind", "unknown"))
+                    source = str(row.get("source", "unknown"))
+                    by_kind[kind] = by_kind.get(kind, 0) + 1
+                    by_source[source] = by_source.get(source, 0) + 1
+                print("Leads: {}".format(len(rows)))
+                for kind, count in sorted(by_kind.items()):
                     print("{}: {}".format(kind, count))
-                for source, count in sorted(summary["by_source"].items()):
+                for source, count in sorted(by_source.items()):
                     print("source {}: {}".format(source, count))
                 return 0
             return _stats(args.input)
