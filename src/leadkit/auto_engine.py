@@ -290,7 +290,7 @@ class LeadStore:
             sources.add(values["source"])
             values["sources"] = json.dumps(sorted(sources))
             values["first_seen"] = existing["first_seen"]
-            values["score"] = max(values["score"], int(existing["score"]))
+            values["score"] = max(int(values["score"]), int(existing["score"]))
             values["status"] = existing["status"]
             assignments = ", ".join("{}=?".format(key) for key in values)
             self.connection.execute("UPDATE leads SET {} WHERE lead_id=?".format(assignments),
