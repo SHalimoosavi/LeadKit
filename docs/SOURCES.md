@@ -1,6 +1,6 @@
 # LeadKit source register
 
-This register is a product policy, not legal advice. Check the linked terms and the selected dataset/provider terms again before enabling a source. LeadKit never scrapes map portals, directories, social networks, or pages outside their documented APIs/feeds.
+This register is a product policy, not legal advice. Check the linked terms and the selected dataset/provider terms again before enabling a source. LeadKit never scrapes map portals, directories, social networks, or pages outside their documented APIs/feeds. Each plugin has a repository manifest at `sources/<id>/source.toml`; the same manifests are packaged under `src/leadkit/sources/` and validated by the runtime before a source can run.
 
 | Source | Direction | Terms / documentation | Rate policy in LeadKit | Auth | Default | Status |
 |---|---|---|---|---|---|---|
