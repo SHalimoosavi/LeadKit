@@ -19,11 +19,13 @@ csv_paths = []
 # data.gov.in is opt-in. Use only a dataset whose metadata confirms an open license.
 [sources.data_gov_in]
 resource_id = ""
+license_confirmed = false
 api_key = ""
 
 # Geoapify is opt-in. Check your plan quota and add required attribution.
 [sources.geoapify]
 api_key = ""
+terms_confirmed = false
 
 # Optional API credentials are read from environment variables:
 # GITHUB_TOKEN
