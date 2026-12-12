@@ -14,7 +14,7 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .discovery import USER_AGENT
 
