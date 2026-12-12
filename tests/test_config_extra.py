@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from leadkit.config import _fallback_toml, load_config, merge_config
