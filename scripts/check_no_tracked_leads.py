@@ -11,8 +11,8 @@ LEAD_NAME = re.compile(
     r"(?:^|[/_-])(leads?|prospects?|audit|pitches?|customers?|contacts?|dashboard)(?:[/_.-]|$)",
     re.I,
 )
-PHONE_PATTERN = re.compile(r"(?<![\\w])\\+?\\d(?:[\\s().-]*\\d){9,12}(?![\\w])")
-EMAIL_PATTERN = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", re.I)
+PHONE_PATTERN = re.compile(r"(?<![\w])\+?\d(?:[\s().-]*\d){9,12}(?![\w])")
+EMAIL_PATTERN = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)
 
 # Deliberately synthetic, non-routable test values only.
 FAKE_PHONE_NUMBERS = {
@@ -20,7 +20,7 @@ FAKE_PHONE_NUMBERS = {
     "91" + "00000" + "00002",
     "91" + "00000" + "00003",
 }
-FAKE_EMAIL_PATTERN = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\\.invalid$", re.I)
+FAKE_EMAIL_PATTERN = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.invalid$", re.I)
 
 
 def _is_ip_address(value: str) -> bool:
@@ -33,7 +33,7 @@ def _is_ip_address(value: str) -> bool:
 
 def _contains_real_contact_data(text: str) -> bool:
     for match in PHONE_PATTERN.finditer(text):
-        digits = re.sub(r"\\D", "", match.group(0))
+        digits = re.sub(r"\D", "", match.group(0))
         if digits in FAKE_PHONE_NUMBERS or _is_ip_address(match.group(0)):
             continue
         return True
@@ -75,7 +75,7 @@ def main() -> int:
         ["git", "ls-files", "-z"], cwd=str(root), check=True,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
-    paths = [item.decode("utf-8") for item in result.stdout.split(b"\\0") if item]
+    paths = [item.decode("utf-8") for item in result.stdout.split(b"\0") if item]
     unsafe = tracked_lead_files(paths, root)
     if unsafe:
         print("ERROR: tracked files contain lead exports or non-synthetic contact details:", file=sys.stderr)
