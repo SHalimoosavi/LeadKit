@@ -218,8 +218,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads considered; no pages written.".format(len(rows)))
                 return 0
-            count = generate_demos(rows, args.brand, args.theme, args.out, args.cc, args.min_score)
-            print("Generated {} local demo pages -> {}/".format(count, args.out))
+            demo_config = settings.get("demo", {})
+            general_config = settings.get("general", {})
+            demo_brand = args.brand or demo_config.get("brand", "LeadKit")
+            demo_theme = args.theme or demo_config.get("theme", "generic")
+            demo_out = args.out or demo_config.get("output_dir", "demos")
+            country_code = args.cc or str(general_config.get("country_code", "91"))
+            min_score = args.min_score if args.min_score is not None else int(demo_config.get("min_score", 80))
+            count = generate_demos(rows, demo_brand, demo_theme, demo_out, country_code, min_score)
+            print("Generated {} local demo pages -> {}/".format(count, demo_out))
             return 0
         if args.command == "pitch":
             if not args.input:
@@ -228,16 +235,23 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise ValueError("pitch requires --sender and --brand")
             rows = filter_suppressed(_load_rows(args.input), load_suppression())
             outreach_config = settings.get("outreach", {})
+            pitch_config = settings.get("pitch", {})
+            general_config = settings.get("general", {})
             daily_cap = args.daily_cap if args.daily_cap is not None else int(outreach_config.get("daily_cap", 30))
             cooldown = args.cooldown_days if args.cooldown_days is not None else int(outreach_config.get("cooldown_days", 30))
             state_path = args.state_path or outreach_config.get("state_path", "outreach-state.json")
+            language = args.language or pitch_config.get("language", "en")
+            country_code = args.cc or str(general_config.get("country_code", "91"))
+            min_score = args.min_score if args.min_score is not None else int(pitch_config.get("min_score", 40))
+            demo_base = args.demo_base or pitch_config.get("demo_base", "")
+            pitch_out = args.out or pitch_config.get("output", "pitches.csv")
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads considered; no drafts or links written.".format(len(rows)))
                 return 0
-            pitches = prepare_pitches(rows, args.sender, args.brand, args.language, args.cc,
-                                      args.demo_base, args.min_score, load_suppression())
-            count = write_pitches(args.out, pitches)
-            print("Prepared {} outreach drafts -> {}".format(count, args.out))
+            pitches = prepare_pitches(rows, args.sender, args.brand, language, country_code,
+                                      demo_base, min_score, load_suppression())
+            count = write_pitches(pitch_out, pitches)
+            print("Prepared {} outreach drafts -> {}".format(count, pitch_out))
             if args.walk:
                 confirmed = walk_pitches(pitches, str(state_path), daily_cap, cooldown)
                 print("Manually confirmed sends: {}".format(confirmed))
@@ -253,27 +267,35 @@ def main(argv: Optional[List[str]] = None) -> int:
             discovery_config = settings.get("discovery", {})
             audit_config = settings.get("audit", {})
             outreach_config = settings.get("outreach", {})
+            demo_config = settings.get("demo", {})
+            pitch_config = settings.get("pitch", {})
+            general_config = settings.get("general", {})
             radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
+            provider = args.provider or discovery_config.get("provider", "osm")
             api_key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
             pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
             summary = run_pipeline(
                 city=args.city, category=args.category, radius_km=radius,
-                provider=args.provider, api_key=api_key, sender=args.sender, brand=args.brand,
-                theme=args.theme, language=args.language,
-                output_dir=args.out_dir or settings.get("general", {}).get("output_dir", "leadkit-output"),
-                min_demo_score=args.min_demo_score, min_pitch_score=args.min_pitch_score,
+                provider=provider, api_key=api_key, sender=args.sender, brand=args.brand,
+                theme=args.theme or demo_config.get("theme", "generic"),
+                language=args.language or pitch_config.get("language", "en"),
+                output_dir=args.out_dir or general_config.get("output_dir", "leadkit-output"),
+                min_demo_score=args.min_demo_score if args.min_demo_score is not None else int(demo_config.get("min_score", 80)),
+                min_pitch_score=args.min_pitch_score if args.min_pitch_score is not None else int(pitch_config.get("min_score", 40)),
                 timeout=int(audit_config.get("timeout_seconds", 12)),
                 cache_ttl_days=int(audit_config.get("cache_ttl_days", 7)),
                 allow_local=args.allow_local, weights=audit_config.get("weights", {}),
                 daily_cap=args.daily_cap if args.daily_cap is not None else int(outreach_config.get("daily_cap", 30)),
                 cooldown_days=args.cooldown_days if args.cooldown_days is not None else int(outreach_config.get("cooldown_days", 30)),
                 state_path=args.state_path or outreach_config.get("state_path", "outreach-state.json"),
-                demo_base=args.demo_base, pagespeed_key=pagespeed_key, walk=args.walk)
+                demo_base=args.demo_base or pitch_config.get("demo_base", ""),
+                pagespeed_key=pagespeed_key, walk=args.walk)
             print("Pipeline complete: {}".format(", ".join("{}={}".format(k, v) for k, v in summary.items())))
             return 0
         if args.command == "discover":
             discovery_config = settings.get("discovery", {})
             radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
+            provider = args.provider or discovery_config.get("provider", "osm")
             if args.dry_run and not args.csv_path:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
@@ -285,7 +307,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             else:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
-                if args.provider == "osm":
+                if provider == "osm":
                     rows = discover_osm(args.city, args.category, radius)
                 else:
                     key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
