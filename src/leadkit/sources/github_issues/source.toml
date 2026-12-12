@@ -1,0 +1,7 @@
+name = "GitHub public help-wanted issues"
+kind = "demand"
+terms_url = "https://docs.github.com/en/rest/search/search"
+rate_limit = "Unauthenticated search maximum 10 requests/minute; adapter uses at most 0.15 requests/second"
+auth_required = false
+enabled_by_default = true
+legal_status = "public_rest_api_allowed_with_rate_limits"

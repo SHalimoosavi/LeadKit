@@ -16,9 +16,10 @@ def test_load_config_reads_file(tmp_path):
     assert result["general"]["output_dir"] == "work"
 
 
-def test_fallback_rejects_arrays_and_malformed_lines():
-    with pytest.raises(ValueError, match="Unsupported value"):
-        _fallback_toml("items = [1, 2]")
+def test_fallback_parses_flat_arrays_and_rejects_malformed_lines():
+    result = _fallback_toml('cities = ["Warangal", "Hyderabad"]\nlimit = 10')
+    assert result["cities"] == ["Warangal", "Hyderabad"]
+    assert result["limit"] == 10
     with pytest.raises(ValueError, match="Unsupported TOML syntax"):
         _fallback_toml("not a key value")
 

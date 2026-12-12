@@ -1,0 +1,7 @@
+name = "We Work Remotely public RSS"
+kind = "demand"
+terms_url = "https://weworkremotely.com/remote-job-rss-feed"
+rate_limit = "Conservative 0.5 requests/second"
+auth_required = false
+enabled_by_default = true
+legal_status = "public_rss_allowed_with_attribution_and_original_links"

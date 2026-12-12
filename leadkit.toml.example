@@ -1,0 +1,35 @@
+# Copy to leadkit.toml and edit the watchlist.
+[general]
+country_code = "91"
+output_dir = "leadkit-output"
+
+[discovery]
+radius_km = 15
+
+[auto]
+cities = ["Warangal"]
+categories = ["dentist", "clinic"]
+keywords = ["need a website", "MVP", "app developer", "freelance developer", "website redesign"]
+enabled_sources = ["osm", "wikidata", "hackernews", "remoteok", "weworkremotely", "github_issues"]
+database_path = "~/.leadkit/leads.sqlite3"
+max_results_per_source = 25
+radius_km = 15
+csv_paths = []
+
+# data.gov.in is opt-in. Use only a dataset whose metadata confirms an open license.
+[sources.data_gov_in]
+resource_id = ""
+license_confirmed = false
+api_key = ""
+
+# Geoapify is opt-in. Check your plan quota and add required attribution.
+[sources.geoapify]
+api_key = ""
+terms_confirmed = false
+
+# Optional API credentials are read from environment variables:
+# GITHUB_TOKEN
+# DATA_GOV_IN_API_KEY
+# GEOAPIFY_API_KEY
+# Reddit, Google Places, Foursquare and HERE are intentionally not enabled
+# for persistent automatic lead storage. See docs/SOURCES.md.

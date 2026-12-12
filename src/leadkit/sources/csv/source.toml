@@ -1,0 +1,7 @@
+name = "User-provided CSV"
+kind = "user_import"
+terms_url = "https://github.com/SHalimoosavi/LeadKit/blob/main/CONTRIBUTING.md"
+rate_limit = "Local file only; no network requests"
+auth_required = false
+enabled_by_default = false
+legal_status = "user_must_have_rights_to_import_and_use_the_data"

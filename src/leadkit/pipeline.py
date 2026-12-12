@@ -11,7 +11,6 @@ from .csvio import write_leads
 from .demos import generate_demos
 from .discovery import discover_osm
 from .outreach import prepare_pitches, walk_pitches, write_pitches
-from .providers.google_places import discover_google_places
 from .suppression import filter_suppressed, load_suppression
 
 
@@ -66,8 +65,6 @@ def run_pipeline(
         raise ValueError("run requires both sender and brand")
     if provider == "osm":
         discovered = discover_osm(city, category, radius_km)
-    elif provider == "google-places":
-        discovered = discover_google_places(city, category, radius_km, api_key)
     else:
         raise ValueError("Unknown discovery provider: {}".format(provider))
     suppressed = load_suppression()

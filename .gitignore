@@ -16,3 +16,18 @@ outreach-state.json
 # Local SQLite databases and pipeline output
 *.sqlite3
 leadkit-output/
+
+# Private auto-engine database and user-selected exports
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+.leadkit/
+leadkit-data/
+leadkit-leads.sqlite3
+leadkit-dashboard.json
+
+# Local configuration may contain provider credentials
+leadkit.toml
+.env
+.env.*

@@ -11,12 +11,12 @@ from . import __version__
 from .config import load_config, merge_config
 from .csvio import read_leads, write_leads
 from .discovery import discover_osm
-from .providers.google_places import discover_google_places
 from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
 from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
 from .suppression import filter_suppressed, load_suppression, update_suppression
 from .pipeline import run_pipeline
+from .auto_engine import LeadStore, export_dashboard, run_auto
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--category")
     discover.add_argument("--radius", type=float, default=None)
     discover.add_argument("--csv", dest="csv_path")
-    discover.add_argument("--provider", choices=("osm", "google-places"), default=None)
+    discover.add_argument("--provider", choices=("osm",), default=None)
     discover.add_argument("--api-key", default=None, help="Google Places API key; optional provider only")
     discover.add_argument("--out", default="leads.csv")
     discover.add_argument("--dry-run", action="store_true")
@@ -96,12 +96,25 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--walk", action="store_true")
     run.add_argument("--dry-run", action="store_true")
     run.add_argument("--verbose", action="store_true")
+    auto = sub.add_parser("auto", help="run configured multi-source lead discovery")
+    auto.add_argument("--db", default=None, help="local SQLite database path")
+    auto.add_argument("--source", action="append", choices=(
+        "osm", "wikidata", "hackernews", "remoteok", "weworkremotely",
+        "github_issues", "csv", "data_gov_in", "geoapify"))
+    auto.add_argument("--dry-run", action="store_true")
+    auto.add_argument("--verbose", action="store_true")
+    export = sub.add_parser("export", help="export local leads for the web dashboard")
+    export.add_argument("--dashboard", required=True, help="destination JSON file")
+    export.add_argument("--db", default=None, help="local SQLite database path")
+    export.add_argument("--limit", type=int, default=0)
+    export.add_argument("--verbose", action="store_true")
     suppress = sub.add_parser("suppress", help="manage the local do-not-contact list")
     suppress.add_argument("action", choices=("add", "remove", "list"))
     suppress.add_argument("value", nargs="?")
     suppress.add_argument("--verbose", action="store_true")
     stats = sub.add_parser("stats", help="summarise local lead data")
     stats.add_argument("input", nargs="?", default="audit.json")
+    stats.add_argument("--db", default=None, help="summarise a local SQLite lead database")
     stats.add_argument("--verbose", action="store_true")
     return parser
 
@@ -208,7 +221,43 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "suppress":
             return _suppression(args)
         if args.command == "stats":
+            if args.db:
+                with LeadStore(args.db) as store:
+                    rows = filter_suppressed(store.list_leads(), load_suppression())
+                by_kind: Dict[str, int] = {}
+                by_source: Dict[str, int] = {}
+                for row in rows:
+                    kind = str(row.get("kind", "unknown"))
+                    source = str(row.get("source", "unknown"))
+                    by_kind[kind] = by_kind.get(kind, 0) + 1
+                    by_source[source] = by_source.get(source, 0) + 1
+                print("Leads: {}".format(len(rows)))
+                for kind, count in sorted(by_kind.items()):
+                    print("{}: {}".format(kind, count))
+                for source, count in sorted(by_source.items()):
+                    print("source {}: {}".format(source, count))
+                return 0
             return _stats(args.input)
+        if args.command == "auto":
+            result = run_auto(settings, db_path=args.db, dry_run=args.dry_run,
+                              source_filter=args.source, verbose=args.verbose)
+            if result.get("dry_run"):
+                print("Dry run: {} sources, {} cities, {} categories; no network or files.".format(
+                    len(result["sources"]), result["cities"], result["categories"]))
+                return 0
+            print("Auto discovery: collected {collected}, stored {stored}, suppressed {suppressed}.".format(**result))
+            print("Local database: {}".format(result["database_path"]))
+            for source, message in sorted(result.get("errors", {}).items()):
+                print("Warning [{}]: {}".format(source, message), file=sys.stderr)
+            if result.get("errors") and not result.get("collected"):
+                return 1
+            return 0
+        if args.command == "export":
+            auto_config = settings.get("auto", {})
+            database = args.db or auto_config.get("database_path", "~/.leadkit/leads.sqlite3")
+            count = export_dashboard(str(database), args.dashboard, args.limit)
+            print("Exported {} unsuppressed leads -> {}".format(count, args.dashboard))
+            return 0
         if args.command == "audit":
             return _audit_command(args, settings)
         if args.command == "demo":
@@ -309,11 +358,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             else:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
-                if provider == "osm":
-                    rows = discover_osm(args.city, args.category, radius)
-                else:
-                    key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
-                    rows = discover_google_places(args.city, args.category, radius, key)
+                if provider != "osm":
+                    raise ValueError("This provider cannot be used for persistent lead exports under its terms")
+                rows = discover_osm(args.city, args.category, radius)
             rows = filter_suppressed(rows, load_suppression())
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads found; no output written.".format(len(rows)))

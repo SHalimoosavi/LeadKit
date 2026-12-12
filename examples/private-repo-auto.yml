@@ -1,0 +1,35 @@
+name: LeadKit private scheduled collection
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out private watchlist configuration
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install LeadKit
+        run: python -m pip install "git+https://github.com/SHalimoosavi/LeadKit.git@main"
+      - name: Collect leads locally on this private runner
+        run: |
+          leadkit --config leadkit.toml auto
+          mkdir -p private-output
+          cp "$HOME/.leadkit/leads.sqlite3" private-output/leads.sqlite3
+      - name: Store a short-lived private database snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: leadkit-private-leads
+          path: private-output/leads.sqlite3
+          retention-days: 7
+          if-no-files-found: error

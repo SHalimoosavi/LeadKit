@@ -1,79 +1,120 @@
+<p align="center">
+  <img src="assets/hero.svg" alt="LeadKit: find businesses that need a website" width="100%">
+</p>
+
 # LeadKit
 
 Free, local-first lead discovery and website opportunity research for people selling web design, software, automation and digital services. Python 3.9+, standard-library core, no telemetry, and no paid API required for core workflows.
 
+<p align="center">
+  <img src="assets/pipeline.svg" alt="LeadKit workflow: discover, audit, demo, pitch and human-reviewed outreach" width="100%">
+</p>
+
 ## Android / Termux quickstart
 
-    pkg update && pkg upgrade
-    pkg install python git
-    python -m pip install --upgrade pip
-    python -m pip install "git+https://github.com/SHalimoosavi/LeadKit.git"
-    leadkit --version
-    leadkit --help
+```sh
+pkg update && pkg upgrade
+pkg install python git
+python -m pip install --upgrade pip
+python -m pip install "git+https://github.com/SHalimoosavi/LeadKit.git"
+leadkit --version
+cp leadkit.toml.example leadkit.toml
+nano leadkit.toml
+leadkit auto --dry-run
+leadkit auto
+leadkit stats --db "$HOME/.leadkit/leads.sqlite3"
+leadkit export --dashboard "$HOME/leadkit-dashboard.json"
+```
 
-LeadKit stores files on your device. It does not upload lead lists to a LeadKit server and never sends outreach automatically. The original root-level audit.py, demo.py and pitch.py entry points are compatibility shims; use the leadkit command for new workflows.
+The installation command targets `main` after the staged PRs are merged. Until then, install from the Phase 6 branch explicitly:
+
+```sh
+python -m pip install "git+https://github.com/SHalimoosavi/LeadKit.git@feat/auto-engine-phase-6"
+```
+
+LeadKit stores lead records in a local SQLite database. It does not upload leads to a LeadKit server, run telemetry, or send outreach automatically. Keep dashboard exports private.
+
+## How it works
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="LeadKit source adapters feed a local engine, SQLite store, CLI and dashboard export" width="100%">
+</p>
+
+- **Supply-side discovery:** find businesses with no listed website using OpenStreetMap, Wikidata and user-selected open datasets.
+- **Demand-side discovery:** find public project requests and relevant contract opportunities from Hacker News, Remote OK, We Work Remotely and GitHub help-wanted issues.
+- **Local scoring:** rank project intent using budget, service need, deadline and freshness signals.
+- **Private storage:** deduplicate records in SQLite; export only when you choose.
+- **Human-reviewed outreach:** templates and one-tap links never send a message for you.
 
 ## Commands
 
-    leadkit discover --city "Warangal" --category dentist --radius 15
-    leadkit discover --csv prospects.csv --out leads.csv
-    leadkit audit leads.csv --out audit
-    leadkit demo audit.json --brand "Your Studio" --theme clinic
-    leadkit pitch audit.json --sender "Your name" --brand "Your Studio"
-    leadkit run --city "Warangal" --category dentist --sender "Your name" --brand "Your Studio"
-    leadkit suppress add +919876543210
-    leadkit suppress list
-    leadkit stats audit.json
+```sh
+leadkit discover --city "Warangal" --category dentist --radius 15
+leadkit discover --csv prospects.csv --out leads.csv
+leadkit audit leads.csv --out audit
+leadkit demo audit.json --brand "Your Studio" --theme clinic
+leadkit pitch audit.json --sender "Your name" --brand "Your Studio"
+leadkit run --city "Warangal" --category dentist --sender "Your name" --brand "Your Studio"
+leadkit auto --dry-run
+leadkit auto
+leadkit stats --db "$HOME/.leadkit/leads.sqlite3"
+leadkit export --dashboard "$HOME/leadkit-dashboard.json"
+leadkit suppress add +919876543210
+leadkit suppress list
+```
 
-OSM discovery, CSV import and the secure website audit engine are available in Phases 2–3. Audits validate public IP destinations, obey robots.txt, limit redirects and response sizes, and cache results locally in SQLite. Use --allow-local only for sites you control. The optional Google Places and PageSpeed providers require your own API keys and may require billing. Niche demo pages and opt-out-aware outreach drafts are available in Phase 4. Edit the templates under src/leadkit/templates/. Manual WhatsApp walk mode opens a draft for your review; you must tap Send. It enforces a 30-send daily cap and 30-day per-lead cooldown by default. The full local discover → audit → demo → pitch pipeline is available with leadkit run. See CHANGELOG.md.
+## Configure the auto engine
 
-## Configuration
+Copy `leadkit.toml.example` to `leadkit.toml`. Set the cities, business categories and intent keywords under `[auto]`. The default database is `~/.leadkit/leads.sqlite3`.
 
-Create leadkit.toml in your working directory. CLI flags take precedence over file values.
+```toml
+[auto]
+cities = ["Warangal"]
+categories = ["dentist", "clinic"]
+keywords = ["need a website", "MVP", "app developer"]
+enabled_sources = ["osm", "wikidata", "hackernews", "remoteok", "weworkremotely", "github_issues"]
+database_path = "~/.leadkit/leads.sqlite3"
+max_results_per_source = 25
+radius_km = 15
+```
 
-    [general]
-    output_dir = "output"
-    country_code = "91"
+CLI flags override TOML settings. Python 3.11+ uses `tomllib`; Python 3.9–3.10 use the small fallback parser, including flat scalar arrays.
 
-    [discovery]
-    provider = "osm"
-    radius_km = 15
+## Sources and terms
 
-    [audit]
-    timeout_seconds = 12
-    cache_ttl_days = 7
+See [docs/SOURCES.md](docs/SOURCES.md) for the source-by-source terms register, rate limits, authentication requirements and legal status. Reddit is deliberately disabled because commercial use requires explicit written approval. Google Places is not used for persistent lead storage; HERE terms prohibit extracting sales leads. Foursquare is disabled pending review. Geoapify and data.gov.in are optional and off by default.
 
-    [demo]
-    theme = "generic"
-    min_score = 80
-
-    [pitch]
-    language = "en"
-    min_score = 40
-
-    [outreach]
-    daily_cap = 30
-    cooldown_days = 30
-
-Python 3.11+ uses tomllib; Python 3.9-3.10 use a small fallback parser supporting sections and scalar strings, integers, floats and booleans.
+Lead feeds are not necessarily buyer requests. The HN "Who wants to be hired" thread is classified as a provider offer, not a buyer lead. Remote job feeds contain employment listings and must be qualified manually. OSM coverage varies by region; a missing website tag is not proof that a business has no website.
 
 ## Privacy and responsible use
 
-- No telemetry or LeadKit-hosted data collection.
-- Keep local data secure; do not commit lead exports.
-- Respect OSM service policies, robots.txt, applicable privacy/data-protection laws, platform policies and opt-out requests.
-- Outreach is human-reviewed. WhatsApp links open a draft; the user must tap Send.
-- The compliance notice is general information, not legal advice.
+- No telemetry, accounts, hosted database or third-party scripts.
+- Lead records stay in the local SQLite file until you explicitly export them.
+- Suppression entries are applied before records are stored or exported.
+- Do not commit CSV, JSON or SQLite lead data to a public repository or GitHub Pages.
+- Public information is not consent to contact. Verify each record, follow applicable privacy and anti-spam rules, and honor opt-outs.
+- WhatsApp links open a draft; the user must tap Send.
+- The compliance reminder is general information, not legal advice.
 
-## Current scope
+## Scheduling
 
-OpenStreetMap coverage varies by city and category. A missing website tag is not proof that a business has no website. Verify records before contacting anyone. LeadKit is a research aid, not a guarantee of lead quality or consent.
+See [docs/AUTOMATION.md](docs/AUTOMATION.md) for Cronie, Termux:API and the private-repository GitHub Actions template.
 
 ## Development
 
-    python -m pip install -e ".[dev]"
-    pytest
-    ruff check .
-    mypy src/leadkit
+```sh
+python -m pip install -e ".[dev]"
+pytest
+ruff check .
+mypy src/leadkit
+```
 
-See CONTRIBUTING.md and SECURITY.md.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md) and [docs/SOURCES.md](docs/SOURCES.md).
+
+<p align="center">
+  <img src="assets/terminal.svg" alt="Illustrative LeadKit terminal workflow; replace with a real CLI recording when available" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/dashboard-mockup.svg" alt="Concept illustration of the planned LeadKit dashboard, not a live product screenshot" width="100%">
+</p>

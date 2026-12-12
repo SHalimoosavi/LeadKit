@@ -36,6 +36,15 @@ def _fallback_toml(text: str) -> Dict[str, Any]:
             value = int(raw)
         elif re.fullmatch(r"[+-]?(?:\d+\.\d*|\d*\.\d+)", raw):
             value = float(raw)
+        elif raw.startswith("[") and raw.endswith("]"):
+            try:
+                value = ast.literal_eval(raw)
+            except (SyntaxError, ValueError) as exc:
+                raise ValueError("Invalid array on line {}".format(number)) from exc
+            if not isinstance(value, list) or any(
+                not isinstance(item, (str, int, float, bool)) for item in value
+            ):
+                raise ValueError("Only flat scalar arrays are supported on line {}".format(number))
         elif raw.startswith(('"', "'")):
             try:
                 value = ast.literal_eval(raw)

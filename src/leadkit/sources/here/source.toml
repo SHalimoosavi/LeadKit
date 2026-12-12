@@ -1,0 +1,7 @@
+name = "HERE Platform"
+kind = "supply"
+terms_url = "https://legal.here.com/us-en/terms/here-platform-terms"
+rate_limit = "Not configured; no requests are made"
+auth_required = true
+enabled_by_default = false
+legal_status = "prohibited_for_sales_lead_extraction_by_platform_terms"
