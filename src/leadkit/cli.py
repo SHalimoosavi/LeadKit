@@ -17,7 +17,7 @@ from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
 from .suppression import filter_suppressed, load_suppression, update_suppression
 from .pipeline import run_pipeline
-from .auto_engine import export_dashboard, run_auto
+from .auto_engine import LeadStore, export_dashboard, run_auto
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -115,6 +115,7 @@ def _parser() -> argparse.ArgumentParser:
     suppress.add_argument("--verbose", action="store_true")
     stats = sub.add_parser("stats", help="summarise local lead data")
     stats.add_argument("input", nargs="?", default="audit.json")
+    stats.add_argument("--db", default=None, help="summarise a local SQLite lead database")
     stats.add_argument("--verbose", action="store_true")
     return parser
 
@@ -221,6 +222,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "suppress":
             return _suppression(args)
         if args.command == "stats":
+            if args.db:
+                with LeadStore(args.db) as store:
+                    summary = store.stats()
+                print("Leads: {}".format(summary["total"]))
+                for kind, count in sorted(summary["by_kind"].items()):
+                    print("{}: {}".format(kind, count))
+                for source, count in sorted(summary["by_source"].items()):
+                    print("source {}: {}".format(source, count))
+                return 0
             return _stats(args.input)
         if args.command == "auto":
             result = run_auto(settings, db_path=args.db, dry_run=args.dry_run,
