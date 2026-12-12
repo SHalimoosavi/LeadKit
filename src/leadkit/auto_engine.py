@@ -517,6 +517,8 @@ def collect_data_gov(config: Mapping[str, Any], city: str, category: str,
     """Read a user-selected open government dataset after checking its license."""
     resource_id = _text(config.get("resource_id"))
     api_key = _text(config.get("api_key") or os.environ.get("DATA_GOV_IN_API_KEY", ""))
+    if config.get("license_confirmed") is not True:
+        raise AutoEngineError("Confirm the selected dataset license with license_confirmed = true")
     if not resource_id or not api_key:
         raise AutoEngineError("data.gov.in requires resource_id and DATA_GOV_IN_API_KEY")
     params = urllib.parse.urlencode({"api-key": api_key, "format": "json",
@@ -667,6 +669,8 @@ def run_auto(
         geo_config = source_config.get("geoapify", {})
         api_key = os.environ.get("GEOAPIFY_API_KEY", "") or _text(geo_config.get("api_key"))
         try:
+            if geo_config.get("terms_confirmed") is not True:
+                raise AutoEngineError("Confirm current Geoapify plan terms and attribution with terms_confirmed = true")
             for city in cities:
                 for category in categories:
                     collected.extend(collect_geoapify(city, category, radius, api_key, limit))
