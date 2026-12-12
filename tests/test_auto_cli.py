@@ -7,8 +7,8 @@ from leadkit.cli import main
 
 def test_auto_dry_run_uses_watchlist_without_network(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    config = ('[auto]\\ncities = ["Warangal"]\\ncategories = ["dentist"]\\n'
-              'enabled_sources = ["osm"]\\ndatabase_path = "private.sqlite3"\\n')
+    config = ('[auto]\ncities = ["Warangal"]\ncategories = ["dentist"]\n'
+              'enabled_sources = ["osm"]\ndatabase_path = "private.sqlite3"\n')
     (tmp_path / "leadkit.toml").write_text(config, encoding="utf-8")
     assert main(["--config", "leadkit.toml", "auto", "--dry-run"]) == 0
     assert "1 sources, 1 cities, 1 categories" in capsys.readouterr().out
