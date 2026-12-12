@@ -17,7 +17,7 @@ def test_load_config_reads_file(tmp_path):
 
 
 def test_fallback_parses_flat_arrays_and_rejects_malformed_lines():
-    result = _fallback_toml('cities = ["Warangal", "Hyderabad"]\\nlimit = 10')
+    result = _fallback_toml('cities = ["Warangal", "Hyderabad"]\nlimit = 10')
     assert result["cities"] == ["Warangal", "Hyderabad"]
     assert result["limit"] == 10
     with pytest.raises(ValueError, match="Unsupported TOML syntax"):
