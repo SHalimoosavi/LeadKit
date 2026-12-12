@@ -95,7 +95,7 @@ class OutreachGuard:
 
     def _state(self) -> Dict[str, Any]:
         if not self.state_path.exists():
-            return {"sent": {}, "daily": {}}
+            return {"sent": {}, "daily": {}, "pending": {}}
         try:
             state = json.loads(self.state_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
@@ -104,6 +104,7 @@ class OutreachGuard:
             raise RuntimeError("Invalid outreach state; refusing to create drafts")
         state.setdefault("sent", {})
         state.setdefault("daily", {})
+        state.setdefault("pending", {})
         return state
 
     @staticmethod
@@ -124,9 +125,13 @@ class OutreachGuard:
             return True
         if not key:
             return True
+        pending = state.get("pending", {})
+        if key in pending:
+            return True
         today = date.today().isoformat()
         daily = state.get("daily", {})
-        if check_daily and int(daily.get(today, 0) or 0) >= self.daily_cap:
+        pending_count = len(pending) if isinstance(pending, dict) else 0
+        if check_daily and int(daily.get(today, 0) or 0) + pending_count >= self.daily_cap:
             return True
         sent = state.get("sent", {})
         last = float(sent.get(key, 0) or 0)
@@ -141,7 +146,9 @@ class OutreachGuard:
             state = self._state()
             today = date.today().isoformat()
             daily = state.get("daily", {})
-            remaining = max(0, self.daily_cap - int(daily.get(today, 0) or 0))
+            pending = state.get("pending", {})
+            pending_count = len(pending) if isinstance(pending, dict) else 0
+            remaining = max(0, self.daily_cap - int(daily.get(today, 0) or 0) - pending_count)
             selected: List[dict] = []
             for lead in leads:
                 if remaining <= 0:
@@ -158,15 +165,63 @@ class OutreachGuard:
             state = self._state()
             today = date.today().isoformat()
             sent_today = int(state.get("daily", {}).get(today, 0) or 0)
+            pending = state.get("pending", {})
+            pending_count = len(pending) if isinstance(pending, dict) else 0
             return {"daily_cap": self.daily_cap, "sent_today": sent_today,
-                    "remaining": max(0, self.daily_cap - sent_today)}
+                    "pending": pending_count,
+                    "remaining": max(0, self.daily_cap - sent_today - pending_count)}
+
+    def get_reservation(self, lead: Mapping[str, object]) -> Optional[dict]:
+        with self._state_lock():
+            entry = self._state().get("pending", {}).get(self._key(lead))
+            if isinstance(entry, dict) and isinstance(entry.get("draft"), dict):
+                return dict(entry["draft"])
+            return None
+
+    def reserve(self, lead: Mapping[str, object], draft: Mapping[str, object]) -> dict:
+        """Reserve one daily-cap slot atomically and persist its prepared draft."""
+        with self._state_lock():
+            state = self._state()
+            key = self._key(lead)
+            pending = state.setdefault("pending", {})
+            existing = pending.get(key)
+            if isinstance(existing, dict) and isinstance(existing.get("draft"), dict):
+                return dict(existing["draft"])
+            if self._blocked(lead, state, check_daily=False):
+                raise RuntimeError("Outreach guard blocked this lead")
+            today = date.today().isoformat()
+            sent_today = int(state.get("daily", {}).get(today, 0) or 0)
+            if sent_today + len(pending) >= self.daily_cap:
+                raise RuntimeError("Daily outreach limit reached")
+            pending[key] = {"created_at": time.time(), "draft": dict(draft)}
+            self._write_state(state)
+            return dict(draft)
+
+    def cancel_reservation(self, lead: Mapping[str, object]) -> bool:
+        with self._state_lock():
+            state = self._state()
+            pending = state.setdefault("pending", {})
+            key = self._key(lead)
+            if key not in pending:
+                return False
+            del pending[key]
+            self._write_state(state)
+            return True
 
     def record_sent(self, lead: Mapping[str, object]) -> None:
         with self._state_lock():
             state = self._state()
-            if self._blocked(lead, state):
-                raise RuntimeError("Outreach guard blocked this lead")
             key = self._key(lead)
+            pending = state.setdefault("pending", {})
+            reserved = key in pending
+            if reserved:
+                del pending[key]
+                today_count = int(state.get("daily", {}).get(date.today().isoformat(), 0) or 0)
+                if today_count >= self.daily_cap or self._blocked(lead, state, check_daily=False):
+                    self._write_state(state)
+                    raise RuntimeError("Outreach guard blocked this lead")
+            elif self._blocked(lead, state):
+                raise RuntimeError("Outreach guard blocked this lead")
             today = date.today().isoformat()
             state["sent"][key] = time.time()
             state["daily"][today] = int(state["daily"].get(today, 0) or 0) + 1

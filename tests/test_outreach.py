@@ -1,3 +1,4 @@
+import pytest
 import multiprocessing
 import leadkit.outreach_guard as guard_module
 import json
@@ -123,3 +124,37 @@ def test_atomic_state_fallback_without_fcntl(tmp_path, monkeypatch):
     guard.record_sent({"key": "fallback-lead"})
     assert json.loads(path.read_text(encoding="utf-8"))["daily"]
     assert not (tmp_path / "fallback" / "state.json.lockdir").exists()
+
+
+def test_dashboard_reservations_consume_cap_and_confirm_or_cancel(tmp_path):
+    state_path = str(tmp_path / "reserved.json")
+    guard = OutreachGuard(suppressed=set(), state_path=state_path, daily_cap=2)
+    first = {"name": "First Clinic", "phone": "+91 00000 00001"}
+    second = {"name": "Second Clinic", "phone": "+91 00000 00002"}
+    draft = {"message": "Hello", "wa_link": "https://wa.me/910000000001"}
+    guard.reserve(first, draft)
+    assert guard.daily_status() == {
+        "daily_cap": 2, "sent_today": 0, "pending": 1, "remaining": 1}
+    assert guard.get_reservation(first) == draft
+    assert guard.filter([first, second]) == [second]
+    guard.record_sent(first)
+    assert guard.daily_status() == {
+        "daily_cap": 2, "sent_today": 1, "pending": 0, "remaining": 1}
+    guard.reserve(second, {"message": "Second", "wa_link": "https://wa.me/910000000002"})
+    assert guard.cancel_reservation(second) is True
+    assert guard.daily_status()["pending"] == 0
+    assert guard.cancel_reservation(second) is False
+
+
+def test_reserved_send_respects_daily_cap_if_limit_is_lowered(tmp_path):
+    guard = OutreachGuard(suppressed=set(), state_path=str(tmp_path / "lowered.json"), daily_cap=2)
+    already_sent = {"name": "Sent Clinic", "phone": "+91 00000 00001"}
+    reserved = {"name": "Reserved Clinic", "phone": "+91 00000 00002"}
+    guard.record_sent(already_sent)
+    guard.reserve(reserved, {"message": "Hello", "wa_link": "https://wa.me/910000000002"})
+    guard.daily_cap = 1
+    with pytest.raises(RuntimeError, match="blocked"):
+        guard.record_sent(reserved)
+    status = guard.daily_status()
+    assert status["sent_today"] == 1
+    assert status["pending"] == 0

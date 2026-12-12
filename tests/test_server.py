@@ -114,7 +114,7 @@ def test_api_discover_leads_status_pitch_suppression_and_export(running_server, 
         {"lead_id": lead_id, "sender": "Ali", "brand": "Studio", "language": "fr"})
     assert status == 400
     status, exported, _headers = call(base, "/api/export", token)
-    assert status == 200 and len(exported["leads"]) == 1
+    assert status == 200 and exported["leads"] == []
     status, _suppression, _headers = call(
         base, "/api/suppress", token, "POST",
         {"action": "add", "value": "+91 00000 00001"})
@@ -213,3 +213,43 @@ def test_dashboard_today_settings_suppression_and_import_api(running_server):
     assert status == 200 and listing["leads"][0]["name"] == "Imported Demo"
     status, suppression, _headers = call(base, "/api/suppress", token)
     assert status == 200 and isinstance(suppression["values"], list)
+
+
+def test_dashboard_pitch_reserves_daily_slot_then_confirm_or_cancel(running_server, monkeypatch):
+    base, token, _server = running_server
+    monkeypatch.setattr(server_module, "discover_osm", lambda *args, **kwargs: [{
+        "name": "Reserved Clinic", "phone": "+91 00000 00001", "website": "",
+        "city": "Warangal", "category": "dentist", "maps_url": "",
+    }])
+    status, found, _headers = call(
+        base, "/api/discover", token, "POST", {"city": "Warangal", "category": "dentist"})
+    lead_id = found["ids"][0]
+    status, draft, _headers = call(
+        base, "/api/pitch", token, "POST",
+        {"lead_id": lead_id, "sender": "Ali", "brand": "Studio"})
+    assert status == 200 and draft["reserved"] is True
+    status, today, _headers = call(base, "/api/today", token)
+    assert status == 200 and today["daily"]["pending"] == 1
+    status, confirmed, _headers = call(
+        base, "/api/outreach/confirm", token, "POST", {"lead_id": lead_id})
+    assert status == 200 and confirmed["daily"]["sent_today"] == 1
+    assert confirmed["daily"]["pending"] == 0
+
+
+def test_dashboard_pitch_reservation_can_be_cancelled(running_server, monkeypatch):
+    base, token, _server = running_server
+    monkeypatch.setattr(server_module, "discover_osm", lambda *args, **kwargs: [{
+        "name": "Cancel Clinic", "phone": "+91 00000 00002", "website": "",
+        "city": "Warangal", "category": "dentist", "maps_url": "",
+    }])
+    _status, found, _headers = call(
+        base, "/api/discover", token, "POST", {"city": "Warangal", "category": "dentist"})
+    lead_id = found["ids"][0]
+    _status, draft, _headers = call(
+        base, "/api/pitch", token, "POST",
+        {"lead_id": lead_id, "sender": "Ali", "brand": "Studio"})
+    assert draft["reserved"] is True
+    status, cancelled, _headers = call(
+        base, "/api/outreach/cancel", token, "POST", {"lead_id": lead_id})
+    assert status == 200 and cancelled["cancelled"] is True
+    assert cancelled["daily"]["pending"] == 0
