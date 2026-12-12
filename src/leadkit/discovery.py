@@ -191,10 +191,14 @@ class OSMDiscovery:
             phone = re.sub(r"\D", "", tags.get("phone", tags.get("contact:phone", "")))
             normalized_address = unicodedata.normalize("NFKC", address).casefold()
             normalized_address = " ".join(re.sub(r"[^\w]+", " ", normalized_address).split())
-            if normalized_address:
-                location_key = ("address", normalized_address)
-            else:
+            # OSM address tags often contain only the city, which is not
+            # specific enough to distinguish separate branches. Prefer the
+            # mapped coordinates when present; use normalized address only
+            # for records without coordinates.
+            if elat is not None and elon is not None:
                 location_key = ("coords", round(float(elat), 4), round(float(elon), 4))
+            else:
+                location_key = ("address", normalized_address)
             key = (normalized_name, phone, location_key)
             if key in seen:
                 continue
