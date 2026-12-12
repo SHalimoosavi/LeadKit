@@ -115,10 +115,10 @@ def prepare_pitches(leads: Iterable[Mapping[str, object]], sender: str, brand: s
                     language: str = "en", country_code: str = "91",
                     demo_base: str = "", min_score: int = 40,
                     suppressed: Optional[set] = None) -> List[Dict[str, object]]:
-    suppressed = suppressed or set()
+    suppressed_keys = {canonical(str(value)) for value in (suppressed or set())}
     rows: List[Dict[str, object]] = []
     for lead in leads:
-        if lead_keys(lead) & suppressed or int(str(lead.get("score", 0) or 0)) < min_score:
+        if lead_keys(lead) & suppressed_keys or int(str(lead.get("score", 0) or 0)) < min_score:
             continue
         number = normalize_phone(str(lead.get("phone", "")), country_code)
         email = str(lead.get("email", "")).strip()

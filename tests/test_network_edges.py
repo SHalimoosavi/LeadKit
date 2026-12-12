@@ -186,6 +186,8 @@ def test_pinned_https_uses_ip_for_connect_and_hostname_for_sni(monkeypatch):
         def close(self):
             pass
     class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
         def wrap_socket(self, sock, server_hostname):
             seen["sni"] = server_hostname
             return sock
