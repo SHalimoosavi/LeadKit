@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -55,3 +56,29 @@ def test_geocode_empty_result_is_clear_error(monkeypatch):
 def test_user_agent_must_be_descriptive():
     with pytest.raises(ValueError, match="User-Agent"):
         OSMDiscovery(user_agent="generic browser")
+
+
+def test_dedupe_requires_same_normalized_name_and_phone_or_distance_under_25m(monkeypatch, tmp_path):
+    monkeypatch.setattr(discovery, "_rate_limit_nominatim", lambda: None)
+    elements = [
+        {"type": "node", "lat": 17.9800, "lon": 79.5900,
+         "tags": {"name": "North Dental", "amenity": "dentist", "phone": "111"}},
+        {"type": "node", "lat": 17.9900, "lon": 79.6000,
+         "tags": {"name": " north dental ", "amenity": "dentist", "phone": "111"}},
+        {"type": "node", "lat": 17.98005, "lon": 79.59005,
+         "tags": {"name": "NORTH DENTAL", "amenity": "dentist", "phone": "222"}},
+        {"type": "node", "lat": 17.9850, "lon": 79.5950,
+         "tags": {"name": "North Dental", "amenity": "dentist", "phone": "333"}},
+        {"type": "node", "lat": 17.9800, "lon": 79.5900,
+         "tags": {"name": "South Dental", "amenity": "dentist", "phone": "111"}},
+    ]
+    def requester(url, data, timeout):
+        if "nominatim" in url:
+            return b'[{"lat":"17.98","lon":"79.59","boundingbox":["17.8","18.1","79.4","79.8"]}]'
+        return json.dumps({"elements": elements}).encode("utf-8")
+    client = OSMDiscovery(mirrors=("https://overpass-dedupe.example/api",),
+                          requester=requester, cache_dir=str(tmp_path), cooldown_seconds=0)
+    rows = client.discover("Warangal", "dentist")
+    assert len(rows) == 3
+    assert [row["name"].strip().casefold() for row in rows] == [
+        "north dental", "north dental", "south dental"]

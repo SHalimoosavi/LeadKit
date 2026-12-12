@@ -1,3 +1,6 @@
+import multiprocessing
+import pytest
+import leadkit.outreach_guard as guard_module
 import json
 from datetime import date
 from time import time
@@ -82,3 +85,42 @@ def test_walk_mode_enforces_daily_cap_and_cooldown(tmp_path, monkeypatch):
     assert sum(state["daily"].values()) == 1
     assert walk_pitches(rows[:1], str(state_path), daily_cap=30,
                         input_fn=lambda prompt: "") == 0
+
+
+def _record_from_process(state_path, key, queue):
+    guard = OutreachGuard(suppressed=set(), state_path=state_path, daily_cap=3)
+    try:
+        guard.record_sent({"key": key})
+    except RuntimeError:
+        queue.put(False)
+    else:
+        queue.put(True)
+
+
+def test_daily_cap_is_atomic_across_parallel_processes(tmp_path):
+    context = multiprocessing.get_context("fork")
+    queue = context.Queue()
+    state_path = str(tmp_path / "parallel-state.json")
+    workers = [
+        context.Process(target=_record_from_process, args=(state_path, "lead-{}".format(i), queue))
+        for i in range(10)
+    ]
+    for worker in workers:
+        worker.start()
+    results = [queue.get(timeout=15) for _ in workers]
+    for worker in workers:
+        worker.join(timeout=15)
+        assert worker.exitcode == 0
+    assert sum(results) == 3
+    state = json.loads((tmp_path / "parallel-state.json").read_text(encoding="utf-8"))
+    assert sum(state["daily"].values()) == 3
+    assert len(state["sent"]) == 3
+
+
+def test_atomic_state_fallback_without_fcntl(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard_module, "fcntl", None)
+    path = tmp_path / "fallback" / "state.json"
+    guard = OutreachGuard(suppressed=set(), state_path=str(path), daily_cap=1)
+    guard.record_sent({"key": "fallback-lead"})
+    assert json.loads(path.read_text(encoding="utf-8"))["daily"]
+    assert not (tmp_path / "fallback" / "state.json.lockdir").exists()
