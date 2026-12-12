@@ -113,7 +113,7 @@ def generate_demos(leads: Iterable[Mapping[str, object]], brand: str = "LeadKit"
     target.mkdir(parents=True, exist_ok=True)
     count = 0
     for lead in leads:
-        if str(lead.get("status", "")) == "live" or int(lead.get("score", 0)) < min_score:
+        if str(lead.get("status", "")) == "live" or int(str(lead.get("score", 0) or 0)) < min_score:
             continue
         filename = slug(str(lead.get("name", "")), str(lead.get("phone", ""))) + ".html"
         (target / filename).write_text(
