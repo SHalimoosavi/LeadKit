@@ -20,7 +20,7 @@ FAKE_PHONE_NUMBERS = {
     "91" + "00000" + "00002",
     "91" + "00000" + "00003",
 }
-FAKE_EMAIL_PATTERN = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.invalid$", re.I)
+FAKE_EMAIL_PATTERN = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.(?:invalid|test)$", re.I)
 
 
 def _is_ip_address(value: str) -> bool:
