@@ -20,3 +20,12 @@ Thanks for helping improve LeadKit.
 5. Explain network behavior, data retention, and new configuration.
 
 Do not include real lead exports, API keys, private contact data or credentials in commits.
+
+## Adding a lead source
+
+- Add `sources/<source-id>/source.toml` with the source name, terms URL, rate policy, authentication requirement, default-enabled flag and legal status.
+- Read the source's current terms before implementing a request. Do not use scraping as a substitute for an API/feed. Never bypass authentication, quotas, robots rules or access controls.
+- Keep adapters in the standard library. Add offline fixtures and tests; CI must not call live source APIs.
+- Preserve attribution and original links. Do not enable a source whose terms prohibit lead extraction, local retention, or the intended commercial use.
+- Never commit real lead data, local databases, API keys, or private exports. The CI privacy guard rejects tracked CSV and lead-shaped JSON/database files.
+- Add a source eligibility note to `docs/SOURCES.md` and update the source's `source.toml` whenever its legal status changes.
