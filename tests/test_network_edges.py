@@ -99,7 +99,7 @@ def test_pagespeed_uses_user_key_and_parses_score(monkeypatch):
 
 
 def test_google_places_requires_key_and_filters_existing_websites(monkeypatch):
-    with pytest.raises(ValueError, match="API key"):
+    with pytest.raises(ValueError, match="api-key"):
         discover_google_places("Warangal", "dentist", 15, "")
     class Response:
         def __enter__(self):
