@@ -33,3 +33,9 @@
 - Add local suppression matching by phone, email and lead ID across discovery, audit, demo, pitch and stats.
 - Add manual WhatsApp walk mode with a default 30-confirmation daily cap and 30-day per-lead cooldown.
 - Keep all outreach human initiated; LeadKit only opens a draft link and never presses Send.
+
+## Unreleased — Phase 5
+
+- Add the full local discover → audit → demo → pitch pipeline.
+- Add no-network dry-run behavior, per-stage progress output and verbose error diagnostics.
+- Complete offline tests for pipeline orchestration and quality safeguards.
