@@ -11,7 +11,7 @@ Free, local-first lead discovery and website opportunity research for people sel
     leadkit --version
     leadkit --help
 
-LeadKit stores files on your device. It does not upload lead lists to a LeadKit server and never sends outreach automatically.
+LeadKit stores files on your device. It does not upload lead lists to a LeadKit server and never sends outreach automatically. The original root-level audit.py, demo.py and pitch.py entry points are compatibility shims; use the leadkit command for new workflows.
 
 ## Commands
 
