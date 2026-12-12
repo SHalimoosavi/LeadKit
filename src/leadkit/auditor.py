@@ -111,9 +111,9 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
 
     def connect(self) -> None:
         self.sock = socket.create_connection(
-            (self.connect_ip, self.port), self.timeout, self.source_address)
-        if self._tunnel_host:
-            self._tunnel()
+            (self.connect_ip, self.port), self.timeout, getattr(self, "source_address", None))
+        if getattr(self, "_tunnel_host", None):
+            getattr(self, "_tunnel")()
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
@@ -122,13 +122,14 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
                  context: ssl.SSLContext) -> None:
         super().__init__(host, port, timeout=timeout, context=context)
         self.connect_ip = connect_ip
+        self._ssl_context: ssl.SSLContext = context
 
     def connect(self) -> None:
         sock = socket.create_connection(
-            (self.connect_ip, self.port), self.timeout, self.source_address)
-        if self._tunnel_host:
-            self._tunnel()
-        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+            (self.connect_ip, self.port), self.timeout, getattr(self, "source_address", None))
+        if getattr(self, "_tunnel_host", None):
+            getattr(self, "_tunnel")()
+        self.sock = self._ssl_context.wrap_socket(sock, server_hostname=self.host)
 
 
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):

@@ -176,7 +176,7 @@ class OSMDiscovery:
         lat, lon, display = self.geocode(city)
         payload = self._overpass(self.build_query(lat, lon, radius_km, category))
         leads: List[Dict[str, str]] = []
-        seen = set()
+        seen: set[tuple[str, str, tuple[object, ...]]] = set()
         for element in payload["elements"]:
             tags = element.get("tags") or {}
             if tags.get("website") or tags.get("contact:website") or not tags.get("name"):
@@ -195,6 +195,7 @@ class OSMDiscovery:
             # specific enough to distinguish separate branches. Prefer the
             # mapped coordinates when present; use normalized address only
             # for records without coordinates.
+            location_key: tuple[object, ...]
             if elat is not None and elon is not None:
                 location_key = ("coords", round(float(elat), 4), round(float(elon), 4))
             else:
