@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+from contextlib import closing
 import json
 import re
 import socket
@@ -375,12 +376,13 @@ class AuditCache:
         self.path = Path(path)
         self.ttl_seconds = max(0, ttl_days) * 86400
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(str(self.path)) as db:
-            db.execute("CREATE TABLE IF NOT EXISTS audit_cache "
-                       "(url TEXT PRIMARY KEY, checked_at REAL NOT NULL, payload TEXT NOT NULL)")
+        with closing(sqlite3.connect(str(self.path))) as db:
+            with db:
+                db.execute("CREATE TABLE IF NOT EXISTS audit_cache "
+                           "(url TEXT PRIMARY KEY, checked_at REAL NOT NULL, payload TEXT NOT NULL)")
 
     def get(self, url: str) -> Optional[Dict[str, Any]]:
-        with sqlite3.connect(str(self.path)) as db:
+        with closing(sqlite3.connect(str(self.path))) as db:
             row = db.execute("SELECT checked_at, payload FROM audit_cache WHERE url=?",
                              (url,)).fetchone()
         if not row or time.time() - float(row[0]) > self.ttl_seconds:
@@ -388,9 +390,10 @@ class AuditCache:
         return json.loads(row[1])
 
     def put(self, url: str, payload: Mapping[str, Any]) -> None:
-        with sqlite3.connect(str(self.path)) as db:
-            db.execute("INSERT OR REPLACE INTO audit_cache(url, checked_at, payload) VALUES(?,?,?)",
-                       (url, time.time(), json.dumps(payload, ensure_ascii=False)))
+        with closing(sqlite3.connect(str(self.path))) as db:
+            with db:
+                db.execute("INSERT OR REPLACE INTO audit_cache(url, checked_at, payload) VALUES(?,?,?)",
+                           (url, time.time(), json.dumps(payload, ensure_ascii=False)))
 
 
 def audit_lead(lead: Mapping[str, Any], auditor: SafeAuditor,

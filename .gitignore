@@ -12,3 +12,7 @@ audit.csv
 pitches.csv
 
 outreach-state.json
+
+# Local SQLite databases and pipeline output
+*.sqlite3
+leadkit-output/
