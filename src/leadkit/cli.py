@@ -276,7 +276,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
             summary = run_pipeline(
                 city=args.city, category=args.category, radius_km=radius,
-                provider=provider, api_key=api_key, sender=args.sender, brand=args.brand,
+                provider=provider, api_key=api_key,
+                country_code=args.cc or str(general_config.get("country_code", "91")),
+                sender=args.sender, brand=args.brand,
                 theme=args.theme or demo_config.get("theme", "generic"),
                 language=args.language or pitch_config.get("language", "en"),
                 output_dir=args.out_dir or general_config.get("output_dir", "leadkit-output"),
