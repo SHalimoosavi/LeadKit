@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -82,6 +83,11 @@ class AutoEngineError(RuntimeError):
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _progress(verbose: bool, message: str) -> None:
+    if verbose:
+        print("Auto: {}".format(message), file=sys.stderr)
 
 
 def _parse_date(value: object) -> Optional[datetime]:
@@ -630,62 +636,71 @@ def run_auto(
     if "osm" in enabled:
         for city in cities:
             for category in categories:
+                _progress(verbose, "OpenStreetMap {} / {}".format(city, category))
                 try:
                     collected.extend(_supply_lead(row, "osm", city, category)
                                      for row in discover_osm(city, category, radius))
-                except (OSError, ValueError, AutoEngineError) as exc:
+                except (OSError, ValueError, RuntimeError) as exc:
                     errors["osm:{}:{}".format(city, category)] = str(exc)
     if "wikidata" in enabled:
         for city in cities:
             for category in categories:
+                _progress(verbose, "Wikidata {} / {}".format(city, category))
                 try:
                     collected.extend(collect_wikidata(city, category, radius, limit))
-                except (OSError, ValueError, AutoEngineError) as exc:
+                except (OSError, ValueError, RuntimeError) as exc:
                     errors["wikidata:{}:{}".format(city, category)] = str(exc)
     if "hackernews" in enabled:
         try:
+            _progress(verbose, "source hackernews")
             collected.extend(collect_hackernews(keywords, limit))
-        except (OSError, ValueError, AutoEngineError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             errors["hackernews"] = str(exc)
     if "remoteok" in enabled:
         try:
+            _progress(verbose, "source remoteok")
             collected.extend(collect_remoteok(keywords, limit))
-        except (OSError, ValueError, AutoEngineError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             errors["remoteok"] = str(exc)
     if "weworkremotely" in enabled:
         try:
+            _progress(verbose, "source weworkremotely")
             collected.extend(collect_weworkremotely(keywords, limit))
-        except (OSError, ValueError, AutoEngineError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             errors["weworkremotely"] = str(exc)
     if "github_issues" in enabled:
         try:
+            _progress(verbose, "source github_issues")
             token = os.environ.get("GITHUB_TOKEN", "")
             collected.extend(collect_github_issues(keywords, limit, token))
-        except (OSError, ValueError, AutoEngineError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             errors["github_issues"] = str(exc)
     if "csv" in enabled:
+        _progress(verbose, "importing configured CSV files")
         try:
             collected.extend(_load_csv_sources(settings.get("csv_paths", [])))
         except (OSError, ValueError) as exc:
             errors["csv"] = str(exc)
     if "data_gov_in" in enabled:
         data_config = source_config.get("data_gov_in", {})
+        _progress(verbose, "source data.gov.in")
         try:
             for city in cities or [""]:
                 for category in categories or [""]:
                     collected.extend(collect_data_gov(data_config, city, category, limit))
-        except (OSError, ValueError, AutoEngineError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             errors["data_gov_in"] = str(exc)
     if "geoapify" in enabled:
         geo_config = source_config.get("geoapify", {})
         api_key = os.environ.get("GEOAPIFY_API_KEY", "") or _text(geo_config.get("api_key"))
+        _progress(verbose, "source Geoapify")
         try:
             if geo_config.get("terms_confirmed") is not True:
                 raise AutoEngineError("Confirm current Geoapify plan terms and attribution with terms_confirmed = true")
             for city in cities:
                 for category in categories:
                     collected.extend(collect_geoapify(city, category, radius, api_key, limit))
-        except (OSError, ValueError, AutoEngineError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             errors["geoapify"] = str(exc)
 
     suppressed_keys = load_suppression()
