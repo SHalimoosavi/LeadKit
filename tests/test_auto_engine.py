@@ -208,7 +208,7 @@ def test_data_gov_requires_key_and_normalizes_records(monkeypatch):
     monkeypatch.setattr(engine, "_json", lambda *a, **k: {
         "records": [{"business_name": "Public Clinic", "city": "Warangal",
                      "phone": "9876543210", "category": "clinic"}]})
-    rows = engine.collect_data_gov({"resource_id": "abc", "api_key": "test"},
+    rows = engine.collect_data_gov({"resource_id": "abc", "api_key": "test", "license_confirmed": True},
                                    "Warangal", "clinic")
     assert rows[0]["name"] == "Public Clinic"
     assert rows[0]["source"] == "data_gov_in"
