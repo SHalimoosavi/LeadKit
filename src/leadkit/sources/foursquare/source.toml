@@ -1,0 +1,7 @@
+name = "Foursquare Places API"
+kind = "supply"
+terms_url = "https://foursquare.com/legal/terms/apilicenseagreement/"
+rate_limit = "Account-specific and plan-specific"
+auth_required = true
+enabled_by_default = false
+legal_status = "disabled_pending_review_of_data_retention_attribution_and_display_restrictions"

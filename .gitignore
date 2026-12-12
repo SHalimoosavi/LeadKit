@@ -2,3 +2,38 @@
 audit.json
 demos/
 sent.txt
+
+# Local LeadKit data and first-run state
+data/
+.leadkit-notice-shown
+.leadkit-cache*
+leads.csv
+audit.csv
+pitches.csv
+
+outreach-state.json
+
+# Local SQLite databases and pipeline output
+*.sqlite3
+leadkit-output/
+
+# Private auto-engine database and user-selected exports
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+.leadkit/
+leadkit-data/
+leadkit-leads.sqlite3
+leadkit-dashboard.json
+
+# Local configuration may contain provider credentials
+leadkit.toml
+.env
+.env.*
+
+# Lead exports and generated audit/pitch JSON
+lead-*.json
+leads*.json
+audit*.json
+pitches*.json

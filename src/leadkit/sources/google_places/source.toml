@@ -1,0 +1,7 @@
+name = "Google Places API"
+kind = "supply"
+terms_url = "https://developers.google.com/maps/documentation/places/web-service/policies"
+rate_limit = "Account-specific quota"
+auth_required = true
+enabled_by_default = false
+legal_status = "not_enabled_for_persistent_lead_storage_google_restricts_export_and_storage_of_business_content"

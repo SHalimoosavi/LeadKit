@@ -1,0 +1,7 @@
+name = "Geoapify Places API"
+kind = "supply"
+terms_url = "https://www.geoapify.com/terms-and-conditions/"
+rate_limit = "Plan-specific; adapter uses conservative 0.2 requests/second"
+auth_required = true
+enabled_by_default = false
+legal_status = "conditional_free_plan_commercial_use_has_limits_verify_current_plan_and_attribution"

@@ -1,0 +1,84 @@
+import json
+from datetime import date
+from time import time
+
+from leadkit.outreach import OPTOUT, build_message, prepare_pitches, walk_pitches
+from leadkit.outreach_guard import OutreachGuard
+from leadkit.suppression import canonical, filter_suppressed, load_suppression, update_suppression
+
+
+def sample_lead():
+    return {"name": "Example Dental", "phone": "+91 00000 00001", "email": "",
+            "status": "no_website", "score": 100, "host": "", "issues": []}
+
+
+def test_every_template_has_mandatory_optout_line():
+    lead = sample_lead()
+    for language, line in OPTOUT.items():
+        message = build_message(lead, "Ali", "Studio", language)
+        assert message is not None
+        assert line in message
+
+
+def test_pitch_suppression_and_wa_link():
+    lead = sample_lead()
+    pitches = prepare_pitches([lead], "Ali", "Studio")
+    assert len(pitches) == 1
+    assert pitches[0]["wa_link"].startswith("https://wa.me/910000000001?")
+    suppressed = prepare_pitches([lead], "Ali", "Studio", suppressed={"+91 00000 00001"})
+    assert suppressed == []
+
+
+def test_pitch_generation_never_links_suppressed_or_over_cap_leads(tmp_path):
+    first = sample_lead()
+    second = dict(sample_lead(), name="Second Dental", phone="+91 00000 00002")
+    state_path = tmp_path / "state.json"
+    state_path.write_text(json.dumps({
+        "sent": {"910000000002": time()},
+        "daily": {date.today().isoformat(): 0},
+    }), encoding="utf-8")
+    rows = prepare_pitches([first, second], "Ali", "Studio",
+                           state_path=str(state_path), daily_cap=1)
+    assert [row["name"] for row in rows] == ["Example Dental"]
+    assert rows[0]["wa_link"].startswith("https://wa.me/")
+    blocked = prepare_pitches(
+        [first], "Ali", "Studio", suppressed={"+91 00000 00001"},
+        state_path=str(state_path), daily_cap=1)
+    assert blocked == []
+    state_path.write_text(json.dumps({
+        "sent": {}, "daily": {date.today().isoformat(): 1},
+    }), encoding="utf-8")
+    over_cap = prepare_pitches([first], "Ali", "Studio",
+                               state_path=str(state_path), daily_cap=1)
+    assert over_cap == []
+
+
+def test_walk_guard_rechecks_suppression_by_prepared_key(tmp_path):
+    guard = OutreachGuard(suppressed={"lead-123"}, state_path=str(tmp_path / "state.json"))
+    assert not guard.is_allowed({"key": "lead-123", "wa_link": "https://wa.me/123"})
+
+
+def test_suppression_normalizes_phone_and_filters(tmp_path):
+    path = str(tmp_path / "data" / "suppression.txt")
+    update_suppression("add", "+91 00000 00001", path)
+    values = load_suppression(path)
+    assert "910000000001" in values
+    assert filter_suppressed([sample_lead()], values) == []
+    assert canonical("A@EXAMPLE.INVALID") == "a@example.invalid"
+
+
+def test_walk_mode_enforces_daily_cap_and_cooldown(tmp_path, monkeypatch):
+    monkeypatch.setattr("leadkit.outreach.shutil.which", lambda command: None)
+    state_path = tmp_path / "state.json"
+    rows = [
+        {"name": "One", "key": "one", "wa_link": "https://wa.me/+91 00000 00001",
+         "score": 100, "message": "Hi"},
+        {"name": "Two", "key": "two", "wa_link": "https://wa.me/+91 00000 00002",
+         "score": 90, "message": "Hi"},
+    ]
+    assert walk_pitches(rows, str(state_path), daily_cap=1, input_fn=lambda prompt: "") == 1
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert list(state["sent"]) == ["one"]
+    assert sum(state["daily"].values()) == 1
+    assert walk_pitches(rows[:1], str(state_path), daily_cap=30,
+                        input_fn=lambda prompt: "") == 0

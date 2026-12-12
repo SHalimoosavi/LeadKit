@@ -1,0 +1,7 @@
+name = "Hacker News Algolia Search"
+kind = "demand"
+terms_url = "https://hn.algolia.com/api"
+rate_limit = "Conservative 1 request/second; Algolia documents a 10000 requests/hour per-IP limit"
+auth_required = false
+enabled_by_default = true
+legal_status = "public_search_api_available_respect_algolia_terms"

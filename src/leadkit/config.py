@@ -11,6 +11,28 @@ except ImportError:  # Python 3.9-3.10
     tomllib = None  # type: ignore[assignment]
 
 
+def _without_comment(raw: str) -> str:
+    """Strip a TOML comment only when # is outside a quoted string."""
+    quote = ""
+    escaped = False
+    for index, char in enumerate(raw):
+        if escaped:
+            escaped = False
+            continue
+        if quote == '"' and char == "\\":
+            escaped = True
+            continue
+        if quote:
+            if char == quote:
+                quote = ""
+            continue
+        if char in ('"', "'"):
+            quote = char
+        elif char == "#":
+            return raw[:index].rstrip()
+    return raw.strip()
+
+
 def _fallback_toml(text: str) -> Dict[str, Any]:
     """Parse sections and scalar strings, integers, floats and booleans."""
     result: Dict[str, Any] = {}
@@ -29,13 +51,22 @@ def _fallback_toml(text: str) -> Dict[str, Any]:
         if not match:
             raise ValueError("Unsupported TOML syntax on line {}".format(number))
         key, raw = match.groups()
-        raw = raw.split(" #", 1)[0].strip()
+        raw = _without_comment(raw).strip()
         if raw in ("true", "false"):
             value: Any = raw == "true"
         elif re.fullmatch(r"[+-]?\d+", raw):
             value = int(raw)
         elif re.fullmatch(r"[+-]?(?:\d+\.\d*|\d*\.\d+)", raw):
             value = float(raw)
+        elif raw.startswith("[") and raw.endswith("]"):
+            try:
+                value = ast.literal_eval(raw)
+            except (SyntaxError, ValueError) as exc:
+                raise ValueError("Invalid array on line {}".format(number)) from exc
+            if not isinstance(value, list) or any(
+                not isinstance(item, (str, int, float, bool)) for item in value
+            ):
+                raise ValueError("Only flat scalar arrays are supported on line {}".format(number))
         elif raw.startswith(('"', "'")):
             try:
                 value = ast.literal_eval(raw)

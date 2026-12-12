@@ -1,0 +1,7 @@
+name = "Wikidata"
+kind = "supply"
+terms_url = "https://www.wikidata.org/wiki/Wikidata:Licensing"
+rate_limit = "Conservative 0.2 requests/second; bounded SPARQL queries"
+auth_required = false
+enabled_by_default = true
+legal_status = "cc0_reuse_allowed_use_query_service_politely"

@@ -1,0 +1,7 @@
+name = "OpenStreetMap Overpass and Nominatim"
+kind = "supply"
+terms_url = "https://operations.osmfoundation.org/policies/nominatim/"
+rate_limit = "Nominatim maximum 1 request/second; sequential Overpass requests with conservative backoff"
+auth_required = false
+enabled_by_default = true
+legal_status = "allowed_with_attribution_and_usage_limits"

@@ -1,0 +1,7 @@
+name = "Reddit public content"
+kind = "demand"
+terms_url = "https://redditinc.com/policies/data-api-terms"
+rate_limit = "Not configured; no requests are made"
+auth_required = true
+enabled_by_default = false
+legal_status = "disabled_until_reddit_explicitly_approves_commercial_access_in_writing"

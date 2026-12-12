@@ -1,0 +1,61 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API",
+  "elements": [
+    {
+      "type": "node",
+      "id": 101,
+      "lat": 17.9812,
+      "lon": 79.5941,
+      "tags": {
+        "name": "Fictional Dental Demo One",
+        "amenity": "dentist",
+        "phone": "+91 00000 00001",
+        "addr:street": "Main Road",
+        "addr:city": "Warangal"
+      }
+    },
+    {
+      "type": "node",
+      "id": 102,
+      "lat": 17.9842,
+      "lon": 79.5991,
+      "tags": {
+        "name": "Fictional Dental Demo One",
+        "amenity": "dentist",
+        "phone": "+91 00000 00001",
+        "addr:street": "Market Road",
+        "addr:city": "Warangal"
+      }
+    },
+    {
+      "type": "way",
+      "id": 103,
+      "center": {"lat": 17.9812, "lon": 79.5941},
+      "tags": {
+        "name": "Fictional Dental Demo One",
+        "amenity": "dentist",
+        "phone": "+91 00000 00001",
+        "addr:street": "Main Road",
+        "addr:city": "Warangal"
+      }
+    },
+    {
+      "type": "way",
+      "id": 202,
+      "center": {"lat": 17.9820, "lon": 79.5950},
+      "tags": {
+        "name": "Fictional Website Demo",
+        "amenity": "dentist",
+        "website": "https://example.test"
+      }
+    },
+    {
+      "type": "node",
+      "id": 303,
+      "lat": 17.9830,
+      "lon": 79.5960,
+      "tags": {"amenity": "dentist"}
+    }
+  ]
+}
