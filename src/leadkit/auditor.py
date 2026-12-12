@@ -558,12 +558,18 @@ def audit_lead(lead: Mapping[str, Any], auditor: SafeAuditor,
         social = _social_links(parser, fetched["final_url"])
         details.update({"http_status": fetched["status_code"], "emails": emails,
                         "social_links": social, "bytes": fetched["bytes"],
-                        "final_url": fetched["final_url"]})
+                        "final_url": fetched["final_url"],
+                        "insecure_probe": bool(fetched.get("insecure_probe", False))})
         result["issues"] = issues
         result["details"] = details
         result["email"] = result.get("email") or (emails[0] if emails else "")
         result["score"] = min(80, sum((weights or DEFAULT_WEIGHTS).get(code, 0)
                                       for code in issues))
+    except TLSVerificationError as exc:
+        # A certificate failure is a distinct audit issue; do not parse page content.
+        result["issues"] = ["bad_ssl"]
+        result["details"] = {"error": str(exc), "tls": "certificate_verification_failed"}
+        result["score"] = (weights or DEFAULT_WEIGHTS).get("bad_ssl", 20)
     except (AuditError, OSError, ValueError) as exc:
         result["status"] = "unreachable"
         result["issues"] = ["unreachable"]
