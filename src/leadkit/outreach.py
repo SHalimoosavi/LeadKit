@@ -162,6 +162,10 @@ def walk_pitches(rows: Iterable[Mapping[str, object]], state_path: str = "outrea
                  daily_cap: int = 30, cooldown_days: int = 30,
                  input_fn: Callable[[str], str] = input) -> int:
     """Open draft links for a human; never submits or sends a message."""
+    if daily_cap < 1:
+        raise ValueError("Daily cap must be at least 1")
+    if cooldown_days < 0:
+        raise ValueError("Cooldown days cannot be negative")
     path = Path(state_path)
     state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     sent = state.setdefault("sent", {})
