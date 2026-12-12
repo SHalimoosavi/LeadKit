@@ -1,0 +1,36 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API",
+  "elements": [
+    {
+      "type": "node",
+      "id": 101,
+      "lat": 17.9812,
+      "lon": 79.5941,
+      "tags": {
+        "name": "Sample Dental Care",
+        "amenity": "dentist",
+        "phone": "+91 9876543210",
+        "addr:street": "Main Road",
+        "addr:city": "Warangal"
+      }
+    },
+    {
+      "type": "way",
+      "id": 202,
+      "center": {"lat": 17.9820, "lon": 79.5950},
+      "tags": {
+        "name": "Listed Website Dental",
+        "amenity": "dentist",
+        "website": "https://example.test"
+      }
+    },
+    {
+      "type": "node",
+      "id": 303,
+      "lat": 17.9830,
+      "lon": 79.5960,
+      "tags": {"amenity": "dentist"}
+    }
+  ]
+}
