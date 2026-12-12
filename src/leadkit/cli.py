@@ -5,12 +5,15 @@ import csv
 import json
 import sys
 import os
+import sqlite3
+import tempfile
+import platform
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from . import __version__
 from .config import load_config, merge_config
 from .csvio import read_leads, write_leads
-from .discovery import discover_osm
+from .discovery import OSMDiscovery, OVERPASS_MIRRORS, doctor_network_checks
 from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
 from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
@@ -80,6 +83,7 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--city")
     discover.add_argument("--category")
     discover.add_argument("--radius", type=float, default=None)
+    discover.add_argument("--limit", type=int, default=None)
     discover.add_argument("--csv", dest="csv_path")
     discover.add_argument("--provider", choices=("osm", "google-places", "foursquare", "here"),
                           default=None, help=argparse.SUPPRESS)
@@ -166,6 +170,9 @@ def _parser() -> argparse.ArgumentParser:
     stats.add_argument("input", nargs="?", default="audit.json")
     stats.add_argument("--db", default=None, help="summarise a local SQLite lead database")
     stats.add_argument("--verbose", action="store_true")
+    doctor = sub.add_parser("doctor", help="check local setup and provider reachability")
+    doctor.add_argument("--offline", action="store_true", help="skip network checks")
+    doctor.add_argument("--verbose", action="store_true")
     return parser
 
 
@@ -192,6 +199,9 @@ def _suppression(args: argparse.Namespace) -> int:
     return 0
 
 def _stats(path: str) -> int:
+    if not Path(path).is_file():
+        print("No leads yet. Run: leadkit discover --city ... --category ...")
+        return 0
     rows = filter_suppressed(_load_rows(path), load_suppression())
     counts: Dict[str, int] = {}
     for row in rows:
@@ -274,8 +284,42 @@ def main(argv: Optional[List[str]] = None) -> int:
             _show_notice_once()
         if args.command == "suppress":
             return _suppression(args)
+        if args.command == "doctor":
+            data_dir = Path(settings.get("general", {}).get("data_dir", "~/.leadkit")).expanduser()
+            config_path = Path(args.config).expanduser().resolve()
+            print("LeadKit doctor")
+            print("Python: {}".format(platform.python_version()))
+            print("Config: {}".format(config_path))
+            writable = False
+            try:
+                data_dir.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(prefix=".leadkit-doctor-", dir=str(data_dir), delete=True):
+                    writable = True
+            except OSError as exc:
+                print("Data directory: NOT writable ({}) — {}".format(data_dir, exc))
+            else:
+                print("Data directory: writable ({})".format(data_dir))
+            try:
+                with sqlite3.connect(":memory:") as connection:
+                    connection.execute("SELECT 1").fetchone()
+                print("SQLite: available")
+            except sqlite3.Error as exc:
+                print("SQLite: unavailable — {}".format(exc))
+            if args.offline:
+                print("Network: skipped (--offline)")
+            else:
+                discovery_config = settings.get("discovery", {})
+                mirrors = discovery_config.get("mirrors", list(OVERPASS_MIRRORS))
+                for url, status, latency, message in doctor_network_checks(mirrors):
+                    label = "Nominatim" if "nominatim" in url else "Overpass"
+                    print("{} {}: HTTP {}; {:.0f} ms — {}".format(
+                        label, url, status if status is not None else "unavailable", latency, message))
+            return 0 if writable else 1
         if args.command == "stats":
             if args.db:
+                if not Path(args.db).expanduser().is_file():
+                    print("No leads yet. Run: leadkit discover --city ... --category ...")
+                    return 0
                 with LeadStore(args.db) as store:
                     rows = filter_suppressed(store.list_leads(), load_suppression())
                 by_kind: Dict[str, int] = {}
@@ -383,7 +427,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             demo_config = settings.get("demo", {})
             pitch_config = settings.get("pitch", {})
             general_config = settings.get("general", {})
-            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
+            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 8))
+            limit = args.limit if args.limit is not None else int(discovery_config.get("limit", 300))
             pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
             summary = run_pipeline(
                 city=args.city, category=args.category, radius_km=radius,
@@ -424,13 +469,21 @@ def main(argv: Optional[List[str]] = None) -> int:
                     raise ValueError("discover requires --city and --category (or --csv)")
                 if provider != "osm":
                     raise ValueError("This provider cannot be used for persistent lead exports under its terms")
-                rows = discover_osm(args.city, args.category, radius)
+                mirrors = discovery_config.get("mirrors", list(OVERPASS_MIRRORS))
+                client = OSMDiscovery(mirrors=mirrors,
+                    cache_dir=discovery_config.get("cache_dir"))
+                rows = client.discover(args.city, args.category, radius, limit)
             rows = filter_suppressed(rows, load_suppression())
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads found; no output written.".format(len(rows)))
                 return 0
             count = write_leads(args.out, rows)
-            print("Discovered/imported {} leads -> {}".format(count, args.out))
+            no_website = sum(1 for row in rows if not str(row.get("website", "")).strip())
+            if count == 0:
+                print("Found 0 businesses. Wrote an empty leads file to {}.".format(args.out))
+            else:
+                print("Found {} businesses; {} have no website. Wrote {}.".format(
+                    count, no_website, args.out))
             return 0
         print("{} is being implemented in the next delivery phase.".format(args.command),
               file=sys.stderr)

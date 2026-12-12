@@ -18,21 +18,12 @@ pkg install python git
 python -m pip install --upgrade pip
 python -m pip install "git+https://github.com/SHalimoosavi/LeadKit.git"
 leadkit --version
-cp leadkit.toml.example leadkit.toml
-nano leadkit.toml
-leadkit auto --dry-run
-leadkit auto
-leadkit stats --db "$HOME/.leadkit/leads.sqlite3"
-leadkit export --dashboard "$HOME/leadkit-dashboard.json"
+leadkit doctor --offline
+leadkit discover --city "Warangal" --category dentist --radius 8 --limit 300 --out leads.csv
+leadkit stats leads.csv
 ```
 
-The installation command targets `main` after the staged PRs are merged. Until then, install from the Phase 6 branch explicitly:
-
-```sh
-python -m pip install "git+https://github.com/SHalimoosavi/LeadKit.git@feat/auto-engine-phase-6"
-```
-
-LeadKit stores lead records in a local SQLite database. It does not upload leads to a LeadKit server, run telemetry, or send outreach automatically. Keep dashboard exports private.
+Discovery uses OpenStreetMap's Nominatim and Overpass services. It writes a local CSV file; LeadKit does not send messages or upload your leads. Network availability and OSM coverage vary by region.
 
 ## How it works
 
@@ -49,19 +40,30 @@ LeadKit stores lead records in a local SQLite database. It does not upload leads
 ## Commands
 
 ```sh
-leadkit discover --city "Warangal" --category dentist --radius 15
+leadkit doctor
+leadkit doctor --offline
+leadkit discover --city "Warangal" --category dentist --radius 8 --limit 300 --out leads.csv
 leadkit discover --csv prospects.csv --out leads.csv
+leadkit stats
+leadkit stats leads.csv
 leadkit audit leads.csv --out audit
 leadkit demo audit.json --brand "Your Studio" --theme clinic
 leadkit pitch audit.json --sender "Your name" --brand "Your Studio"
 leadkit run --city "Warangal" --category dentist --sender "Your name" --brand "Your Studio"
 leadkit auto --dry-run
 leadkit auto
-leadkit stats --db "$HOME/.leadkit/leads.sqlite3"
 leadkit export --dashboard "$HOME/leadkit-dashboard.json"
 leadkit suppress add +91 00000 00001
 leadkit suppress list
 ```
+
+### Troubleshooting discover
+
+- Run `leadkit doctor` to check Nominatim and every configured Overpass mirror, including HTTP status and response latency.
+- If a mirror returns an HTML/XML error, LeadKit reports the mirror, HTTP status and a short body excerpt, then tries another mirror.
+- HTTP 429 and temporary Overpass errors are retried with backoff. Successful query responses are cached locally for 24 hours; if every mirror is unavailable, a stale cached response is used with a notice.
+- Reduce the search area with `--radius 4`, or cap output with `--limit 100`.
+- Configure alternate endpoints under `[discovery]` in `leadkit.toml`. If all providers fail and there is no cache, retry later; OSM coverage and service availability are not guaranteed.
 
 ## Configure the auto engine
 

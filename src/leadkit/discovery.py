@@ -38,6 +38,12 @@ _last_nominatim = 0.0
 class DiscoveryError(RuntimeError):
     """Raised when a discovery provider cannot return usable results."""
 
+    def __init__(self, message: str, status: Optional[int] = None,
+                 retry_after: Optional[float] = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
 
 def _request(url: str, data: Optional[bytes], timeout: int, user_agent: str = USER_AGENT) -> bytes:
     request = urllib.request.Request(url, data=data, headers={
@@ -90,6 +96,7 @@ class OSMDiscovery:
     def geocode(self, city: str) -> Tuple[float, float, str]:
         if not city.strip():
             raise ValueError("City must not be empty")
+        self._last_bbox = None
         query = urllib.parse.urlencode({"q": city, "format": "jsonv2", "limit": 1})
         raw: Optional[bytes] = None
         last_error: Optional[BaseException] = None
@@ -218,6 +225,33 @@ class OSMDiscovery:
                 "latitude": str(elat), "longitude": str(elon),
             })
         return leads
+
+
+def doctor_network_checks(mirrors: Sequence[str] = OVERPASS_MIRRORS) -> List[Tuple[str, Optional[int], float, str]]:
+    """Perform small real reachability checks without parsing or storing lead data."""
+    checks: List[Tuple[str, Optional[int], float, str]] = []
+    _rate_limit_nominatim()
+    targets = [(NOMINATIM_URL + "?" + urllib.parse.urlencode(
+        {"q": "Hyderabad", "format": "jsonv2", "limit": 1}), None)]
+    query = "[out:json][timeout:5];node(0,0,0,0);out;"
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    targets.extend((mirror, body) for mirror in mirrors)
+    for url, data in targets:
+        started = time.monotonic()
+        status: Optional[int] = None
+        message = "reachable"
+        try:
+            raw = _request(url, data, 12, USER_AGENT)
+            status = 200
+            if not raw.strip():
+                message = "HTTP 200, empty response"
+        except DiscoveryError as exc:
+            status = exc.status
+            message = str(exc)
+        except OSError as exc:
+            message = str(exc)
+        checks.append((url, status, (time.monotonic() - started) * 1000.0, message))
+    return checks
 
 
 def discover_osm(city: str, category: str, radius_km: float = 15.0) -> List[Dict[str, str]]:
