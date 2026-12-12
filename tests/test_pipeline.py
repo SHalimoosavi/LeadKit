@@ -5,7 +5,7 @@ from leadkit import pipeline
 
 def test_pipeline_runs_all_stages_locally(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "discover_osm", lambda city, category, radius: [
-        {"name": "Dental One", "phone": "9876543210", "website": "", "email": "",
+        {"name": "Dental One", "phone": "+91 00000 00001", "website": "", "email": "",
          "city": city, "category": category, "address": "", "rating": "", "reviews": "",
          "maps_url": "", "latitude": "17.9", "longitude": "79.5"}
     ])
