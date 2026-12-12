@@ -2,3 +2,11 @@
 audit.json
 demos/
 sent.txt
+
+# Local LeadKit data and first-run state
+data/
+.leadkit-notice-shown
+.leadkit-cache*
+leads.csv
+audit.csv
+pitches.csv

@@ -4,10 +4,14 @@ import argparse
 import csv
 import json
 import sys
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from . import __version__
 from .config import load_config, merge_config
+from .csvio import read_leads, write_leads
+from .discovery import discover_osm
+from .providers.google_places import discover_google_places
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -25,6 +29,8 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--category")
     discover.add_argument("--radius", type=float, default=15)
     discover.add_argument("--csv", dest="csv_path")
+    discover.add_argument("--provider", choices=("osm", "google-places"), default="osm")
+    discover.add_argument("--api-key", default=None, help="Google Places API key; optional provider only")
     discover.add_argument("--out", default="leads.csv")
     discover.add_argument("--dry-run", action="store_true")
     audit = sub.add_parser("audit", help="audit imported or discovered leads")
@@ -115,21 +121,22 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _suppression(args)
         if args.command == "stats":
             return _stats(args.input)
-        if args.command == "discover" and args.csv_path:
-            rows = _load_rows(args.csv_path)
-            if args.dry_run:
-                print("Dry run: {} rows; no output written.".format(len(rows)))
-                return 0
-            target = Path(args.out)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if rows:
-                with target.open("w", newline="", encoding="utf-8") as stream:
-                    writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-                    writer.writeheader()
-                    writer.writerows(rows)
+        if args.command == "discover":
+            if args.csv_path:
+                rows = read_leads(args.csv_path)
             else:
-                target.write_text("", encoding="utf-8")
-            print("Imported {} rows -> {}".format(len(rows), target))
+                if not args.city or not args.category:
+                    raise ValueError("discover requires --city and --category (or --csv)")
+                if args.provider == "osm":
+                    rows = discover_osm(args.city, args.category, args.radius)
+                else:
+                    key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
+                    rows = discover_google_places(args.city, args.category, args.radius, key)
+            if args.dry_run:
+                print("Dry run: {} leads found; no output written.".format(len(rows)))
+                return 0
+            count = write_leads(args.out, rows)
+            print("Discovered/imported {} leads -> {}".format(count, args.out))
             return 0
         print("{} is being implemented in the next delivery phase.".format(args.command),
               file=sys.stderr)
