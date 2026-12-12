@@ -42,6 +42,7 @@ def run_pipeline(
     radius_km: float = 15.0,
     provider: str = "osm",
     api_key: str = "",
+    country_code: str = "91",
     theme: str = "generic",
     language: str = "en",
     output_dir: str = "leadkit-output",
@@ -94,8 +95,8 @@ def run_pipeline(
     _write_audit(target / "audit", audited)
 
     demo_count = generate_demos(audited, brand, theme, str(target / "demos"),
-                                min_score=min_demo_score)
-    pitches = prepare_pitches(audited, sender, brand, language,
+                                country_code=country_code, min_score=min_demo_score)
+    pitches = prepare_pitches(audited, sender, brand, language, country_code,
                               demo_base=demo_base, min_score=min_pitch_score,
                               suppressed=suppressed)
     pitch_count = write_pitches(str(target / "pitches.csv"), pitches)
