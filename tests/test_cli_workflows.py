@@ -48,7 +48,7 @@ def test_discover_csv_import_uses_normalized_schema(tmp_path, monkeypatch):
 
 def test_discover_cli_radius_flag_overrides_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "leadkit.toml").write_text("[discovery]\\nradius_km = 23\\n", encoding="utf-8")
+    (tmp_path / "leadkit.toml").write_text("[discovery]\nradius_km = 23\n", encoding="utf-8")
     seen = []
     monkeypatch.setattr(cli, "discover_osm", lambda city, category, radius: seen.append(radius) or [])
     assert main(["--config", "leadkit.toml", "discover", "--city", "Warangal",
@@ -58,13 +58,14 @@ def test_discover_cli_radius_flag_overrides_toml(tmp_path, monkeypatch):
                  "--category", "dentist", "--radius", "5", "--out", "from-flag.csv"]) == 0
     assert seen[-1] == 5
 
+
 def test_demo_and_pitch_read_config_defaults(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "leadkit.toml").write_text(
-        '[general]\\ncountry_code = "91"\\n'
-        '[demo]\\nbrand = "Config Studio"\\ntheme = "clinic"\\noutput_dir = "configured-demos"\\nmin_score = 80\\n'
-        '[pitch]\\nlanguage = "te"\\noutput = "configured-pitches.csv"\\nmin_score = 40\\n',
-        encoding="utf-8")
+    config = ('[general]\ncountry_code = "91"\n'
+              '[demo]\nbrand = "Config Studio"\ntheme = "clinic"\n'
+              'output_dir = "configured-demos"\nmin_score = 80\n'
+              '[pitch]\nlanguage = "te"\noutput = "configured-pitches.csv"\nmin_score = 40\n')
+    (tmp_path / "leadkit.toml").write_text(config, encoding="utf-8")
     rows = [{"name": "Clinic", "phone": "9876543210", "status": "no_website",
              "score": 100, "issues": []}]
     (tmp_path / "audit.json").write_text(json.dumps(rows), encoding="utf-8")
