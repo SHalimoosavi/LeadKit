@@ -32,7 +32,7 @@ def test_fingerprint_deduplicates_supply_sources_by_name_city_and_category():
 
 def test_lead_store_upsert_tracks_first_seen_sources_and_status(tmp_path):
     path = str(tmp_path / "leads.sqlite3")
-    row = {"name": "Dental One", "phone": "+91 9876543210", "city": "Warangal",
+    row = {"name": "Dental One", "phone": "+91 00000 00001", "city": "Warangal",
            "category": "dentist", "source": "osm", "score": 55}
     with engine.LeadStore(path) as store:
         lead_id = store.upsert(row)
@@ -208,7 +208,7 @@ def test_data_gov_requires_key_and_normalizes_records(monkeypatch):
         engine.collect_data_gov({"license_confirmed": True}, "Warangal", "dentist")
     monkeypatch.setattr(engine, "_json", lambda *a, **k: {
         "records": [{"business_name": "Public Clinic", "city": "Warangal",
-                     "phone": "9876543210", "category": "clinic"}]})
+                     "phone": "+91 00000 00001", "category": "clinic"}]})
     rows = engine.collect_data_gov({"resource_id": "abc", "api_key": "test", "license_confirmed": True},
                                    "Warangal", "clinic")
     assert rows[0]["name"] == "Public Clinic"
@@ -221,7 +221,7 @@ def test_geoapify_requires_key_and_maps_features(monkeypatch):
     monkeypatch.setattr(engine.OSMDiscovery, "geocode",
                         lambda self, city: (17.98, 79.59, city))
     monkeypatch.setattr(engine, "_json", lambda *a, **k: {"features": [{
-        "properties": {"name": "Dental One", "contact": {"phone": "9876543210"},
+        "properties": {"name": "Dental One", "contact": {"phone": "+91 00000 00001"},
                        "formatted": "Main Road", "datasource": {"raw": {"url": "https://example.test"}}},
         "geometry": {"coordinates": [79.59, 17.98]},
     }]})
@@ -241,7 +241,7 @@ def test_run_auto_dry_run_has_no_database_side_effect(tmp_path):
 def test_run_auto_stores_and_deduplicates_local_records(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(engine, "discover_osm", lambda city, category, radius: [{
-        "name": "Dental One", "phone": "9876543210", "website": "",
+        "name": "Dental One", "phone": "+91 00000 00001", "website": "",
         "city": city, "category": category, "maps_url": "https://www.openstreetmap.org/node/1",
     }])
     config = {"auto": {"cities": ["Warangal"], "categories": ["dentist"],
@@ -258,9 +258,9 @@ def test_run_auto_stores_and_deduplicates_local_records(tmp_path, monkeypatch):
 def test_run_auto_applies_suppression_before_storage(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "suppression.txt").write_text("9876543210\n", encoding="utf-8")
+    (tmp_path / "data" / "suppression.txt").write_text("+91 00000 00001\n", encoding="utf-8")
     monkeypatch.setattr(engine, "discover_osm", lambda *a: [{
-        "name": "Dental One", "phone": "9876543210", "city": "Warangal",
+        "name": "Dental One", "phone": "+91 00000 00001", "city": "Warangal",
         "category": "dentist",
     }])
     config = {"auto": {"cities": ["Warangal"], "categories": ["dentist"],
@@ -279,7 +279,7 @@ def test_run_auto_requires_watchlist_and_rejects_disabled_source():
 
 def test_csv_source_imports_only_local_files(tmp_path):
     csv_path = tmp_path / "leads.csv"
-    csv_path.write_text("name,phone,city,category\nClinic,9876543210,Warangal,dentist\n",
+    csv_path.write_text("name,phone,city,category\nClinic,+91 00000 00001,Warangal,dentist\n",
                         encoding="utf-8")
     rows = engine._load_csv_sources([str(csv_path)])
     assert rows[0]["source"] == "csv"
@@ -289,12 +289,12 @@ def test_csv_source_imports_only_local_files(tmp_path):
 def test_export_dashboard_filters_suppression_and_writes_schema(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "suppression.txt").write_text("9876543210\n", encoding="utf-8")
+    (tmp_path / "data" / "suppression.txt").write_text("+91 00000 00001\n", encoding="utf-8")
     db = str(tmp_path / "leads.sqlite3")
     with engine.LeadStore(db) as store:
-        store.upsert({"name": "Clinic", "phone": "9876543210", "city": "Warangal",
+        store.upsert({"name": "Clinic", "phone": "+91 00000 00001", "city": "Warangal",
                       "category": "dentist", "source": "osm"})
-        store.upsert({"name": "Gym", "phone": "9876543211", "city": "Warangal",
+        store.upsert({"name": "Gym", "phone": "+91 00000 00002", "city": "Warangal",
                       "category": "gym", "source": "osm"})
     out = tmp_path / "dashboard.json"
     assert engine.export_dashboard(db, str(out)) == 1
@@ -306,7 +306,7 @@ def test_export_dashboard_filters_suppression_and_writes_schema(tmp_path, monkey
 def test_run_auto_csv_source_from_watchlist_config(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     csv_path = tmp_path / "leads.csv"
-    csv_path.write_text("name,phone,city,category\nSalon,9876543210,Warangal,salon\n",
+    csv_path.write_text("name,phone,city,category\nSalon,+91 00000 00001,Warangal,salon\n",
                         encoding="utf-8")
     config = {"auto": {"enabled_sources": ["csv"], "csv_paths": [str(csv_path)],
                        "database_path": str(tmp_path / "leads.sqlite3")}}
