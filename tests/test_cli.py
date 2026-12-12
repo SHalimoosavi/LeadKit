@@ -3,7 +3,10 @@ from leadkit.config import _fallback_toml, merge_config
 
 
 def test_cli_version(capsys):
-    assert main(["--version"]) == 0
+    import pytest
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
     assert "leadkit" in capsys.readouterr().out
 
 
