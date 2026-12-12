@@ -88,10 +88,26 @@ class OSMDiscovery:
     def geocode(self, city: str) -> Tuple[float, float, str]:
         if not city.strip():
             raise ValueError("City must not be empty")
-        _rate_limit_nominatim()
         query = urllib.parse.urlencode({"q": city, "format": "jsonv2", "limit": 1})
+        raw: Optional[bytes] = None
+        last_error: Optional[BaseException] = None
+        for attempt in range(3):
+            _rate_limit_nominatim()
+            try:
+                raw = self._fetch(NOMINATIM_URL + "?" + query, None, 20)
+                break
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                    break
+                self.sleeper(_retry_after(exc) if exc.code == 429 else 2 ** attempt)
+            except OSError as exc:
+                last_error = exc
+                if attempt < 2:
+                    self.sleeper(2 ** attempt)
+        if raw is None:
+            raise DiscoveryError("Nominatim geocoding failed: {}".format(last_error))
         try:
-            raw = self._fetch(NOMINATIM_URL + "?" + query, None, 20)
             results = json.loads(raw.decode("utf-8"))
             if not results:
                 raise DiscoveryError("Nominatim found no location for {!r}".format(city))
