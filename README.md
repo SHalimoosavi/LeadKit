@@ -25,7 +25,7 @@ LeadKit stores files on your device. It does not upload lead lists to a LeadKit 
     leadkit suppress list
     leadkit stats audit.json
 
-The CLI is delivered in staged phases. Phase 1 establishes packaging and command/config interfaces; features are enabled incrementally in subsequent pull requests. See CHANGELOG.md.
+OSM discovery and CSV import are available in Phase 2. The Google Places provider is optional and explicitly selected; it requires your own API key and may require Google Cloud billing. The remaining audit, demo, outreach and full-pipeline features are being completed in later phases. See CHANGELOG.md.
 
 ## Configuration
 
