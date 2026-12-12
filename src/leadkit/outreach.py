@@ -89,7 +89,9 @@ def build_message(lead: Mapping[str, object], sender: str, brand: str,
     status = str(lead.get("status", ""))
     host = str(lead.get("host", ""))
     if status == "live":
-        phrases = [PHRASES[code] for code in lead.get("issues", []) if code in PHRASES][:3]
+        raw_issues = lead.get("issues", [])
+        issue_codes = raw_issues if isinstance(raw_issues, (list, tuple)) else str(raw_issues).split("|")
+        phrases = [PHRASES[str(code)] for code in issue_codes if str(code) in PHRASES][:3]
         if not phrases:
             return None
         hook = "I checked your website and noticed: " + "; ".join(phrases) + "."
@@ -116,7 +118,7 @@ def prepare_pitches(leads: Iterable[Mapping[str, object]], sender: str, brand: s
     suppressed = suppressed or set()
     rows: List[Dict[str, object]] = []
     for lead in leads:
-        if lead_keys(lead) & suppressed or int(lead.get("score", 0)) < min_score:
+        if lead_keys(lead) & suppressed or int(str(lead.get("score", 0) or 0)) < min_score:
             continue
         number = normalize_phone(str(lead.get("phone", "")), country_code)
         email = str(lead.get("email", "")).strip()
