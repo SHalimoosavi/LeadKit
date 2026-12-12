@@ -93,6 +93,8 @@ def _parser() -> argparse.ArgumentParser:
     audit.add_argument("--ttl-days", type=int, default=None)
     audit.add_argument("--cache-path", default=None)
     audit.add_argument("--allow-local", action="store_true")
+    audit.add_argument("--insecure-probe", action="store_true",
+                       help="read-only GET with TLS verification disabled only after a cert failure; sends no cookies or credentials")
     audit.add_argument("--pagespeed-key", default=None, help="optional PageSpeed API key")
     audit.add_argument("--dry-run", action="store_true")
     audit.add_argument("--verbose", action="store_true")
@@ -234,7 +236,11 @@ def _audit_command(args: argparse.Namespace, config: Dict[str, Any]) -> int:
     ttl = args.ttl_days if args.ttl_days is not None else int(audit_config.get("cache_ttl_days", 7))
     cache_path = args.cache_path or audit_config.get("cache_path", "leadkit-cache.sqlite3")
     weights = audit_config.get("weights", {})
-    auditor = SafeAuditor(timeout=timeout, allow_local=args.allow_local)
+    auditor = SafeAuditor(timeout=timeout, allow_local=args.allow_local,
+                           insecure_probe=args.insecure_probe)
+    if args.insecure_probe:
+        print("INSECURE PROBE ENABLED: read-only GET, no cookies or credentials; certificate verification may be bypassed.",
+              file=sys.stderr)
     cache = AuditCache(str(cache_path), ttl_days=ttl)
     pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
     results = []
@@ -247,6 +253,8 @@ def _audit_command(args: argparse.Namespace, config: Dict[str, Any]) -> int:
             except (OSError, ValueError) as exc:
                 result.setdefault("details", {})["pagespeed_error"] = str(exc)
         results.append(result)
+        if result.get("details", {}).get("insecure_probe"):
+            print("INSECURE PROBE USED: {}".format(result.get("name", "unnamed")), file=sys.stderr)
         print("Auditing {}/{}: {}".format(index, len(leads), result.get("name", "unnamed")),
               file=sys.stderr)
     results.sort(key=lambda item: int(item.get("score", 0)), reverse=True)
