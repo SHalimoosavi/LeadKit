@@ -216,7 +216,7 @@ class SafeAuditor:
                 if 400 <= exc.code < 500:
                     parser.parse(["User-agent: *", "Allow: /"])
                 else:
-                    parser.disallow_all = True
+                    parser.parse(["User-agent: *", "Disallow: /"])
             except (AuditError, OSError):
                 parser.disallow_all = True
             self.robots_cache[origin] = parser
