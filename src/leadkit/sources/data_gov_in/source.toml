@@ -1,0 +1,7 @@
+name = "Open Government Data Platform India"
+kind = "supply"
+terms_url = "https://data.gov.in/Godl"
+rate_limit = "Conservative 0.2 requests/second; obey dataset API quotas"
+auth_required = true
+enabled_by_default = false
+legal_status = "allowed_only_for_datasets_licensed_under_GODL_or_explicit_open_terms"
