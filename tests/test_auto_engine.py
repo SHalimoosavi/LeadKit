@@ -1,5 +1,4 @@
 import json
-import sqlite3
 import urllib.error
 from datetime import datetime, timedelta, timezone
 
