@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 from . import __version__
 from .config import load_config, merge_config
 from .csvio import read_leads, write_leads
-from .discovery import OSMDiscovery, OVERPASS_MIRRORS, doctor_network_checks
+from .discovery import discover_osm, OVERPASS_MIRRORS, doctor_network_checks
 from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
 from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
@@ -83,6 +83,7 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--city")
     discover.add_argument("--category")
     discover.add_argument("--radius", type=float, default=None)
+    discover.add_argument("--limit", type=int, default=None)
     discover.add_argument("--limit", type=int, default=None)
     discover.add_argument("--csv", dest="csv_path")
     discover.add_argument("--provider", choices=("osm", "google-places", "foursquare", "here"),
@@ -428,7 +429,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             pitch_config = settings.get("pitch", {})
             general_config = settings.get("general", {})
             radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 8))
-            limit = args.limit if args.limit is not None else int(discovery_config.get("limit", 300))
             pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
             summary = run_pipeline(
                 city=args.city, category=args.category, radius_km=radius,
@@ -452,7 +452,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         if args.command == "discover":
             discovery_config = settings.get("discovery", {})
-            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
+            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 8))
+            limit = args.limit if args.limit is not None else int(discovery_config.get("limit", 300))
             provider = args.provider or discovery_config.get("provider", "osm")
             if not args.csv_path and provider != "osm":
                 raise ValueError("{} provider is not implemented".format(provider))
@@ -469,10 +470,13 @@ def main(argv: Optional[List[str]] = None) -> int:
                     raise ValueError("discover requires --city and --category (or --csv)")
                 if provider != "osm":
                     raise ValueError("This provider cannot be used for persistent lead exports under its terms")
-                mirrors = discovery_config.get("mirrors", list(OVERPASS_MIRRORS))
-                client = OSMDiscovery(mirrors=mirrors,
-                    cache_dir=discovery_config.get("cache_dir"))
-                rows = client.discover(args.city, args.category, radius, limit)
+                mirrors = discovery_config.get("mirrors")
+                cache_dir = discovery_config.get("cache_dir")
+                if mirrors is None and cache_dir is None and limit == 300:
+                    rows = discover_osm(args.city, args.category, radius)
+                else:
+                    rows = discover_osm(args.city, args.category, radius, limit,
+                                        mirrors=mirrors or OVERPASS_MIRRORS, cache_dir=cache_dir)
             rows = filter_suppressed(rows, load_suppression())
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads found; no output written.".format(len(rows)))
