@@ -4,7 +4,6 @@ All networking uses urllib and all records remain in the user's local database.
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import os
@@ -19,7 +18,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from threading import Lock
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
 from .csvio import read_leads
@@ -192,11 +191,11 @@ def _json(url: str, headers: Optional[Mapping[str, str]] = None,
 
 
 def _text(value: object) -> str:
-    return re.sub(r"\\s+", " ", str(value or "")).strip()
+    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
 def _phone_digits(value: object) -> str:
-    return re.sub(r"\\D", "", str(value or ""))
+    return re.sub(r"\D", "", str(value or ""))
 
 
 def _domain(value: object) -> str:
@@ -213,10 +212,12 @@ def _fingerprint(lead: Mapping[str, Any]) -> str:
     domain = _domain(lead.get("website") or lead.get("domain"))
     if phone or domain:
         identity = "|".join((name, phone, domain))
-    else:
+    elif name:
         identity = "|".join((name, _text(lead.get("city")).casefold(),
                              _text(lead.get("category")).casefold(),
-                             _text(lead.get("url") or lead.get("source_url"))))
+                             _text(lead.get("title")).casefold()))
+    else:
+        identity = _text(lead.get("url") or lead.get("source_url")).casefold()
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
@@ -495,7 +496,7 @@ def collect_wikidata(city: str, category: str, radius_km: float = 15.0,
     results = []
     for binding in payload.get("results", {}).get("bindings", []):
         coord = _text(binding.get("coord", {}).get("value"))
-        match = re.search(r"Point\\(([-0-9.]+)\\s+([-0-9.]+)\\)", coord)
+        match = re.search(r"Point\(([-0-9.]+)\s+([-0-9.]+)\)", coord)
         if not match:
             continue
         item_url = _text(binding.get("item", {}).get("value"))
@@ -560,11 +561,13 @@ def collect_geoapify(city: str, category: str, radius_km: float,
         props = feature.get("properties", {})
         if props.get("website") or props.get("contact", {}).get("website"):
             continue
+        coordinates = feature.get("geometry", {}).get("coordinates") or []
+        if len(coordinates) < 2:
+            continue
         results.append(_supply_lead({
             "name": props.get("name", ""), "phone": props.get("contact", {}).get("phone", ""),
             "address": props.get("formatted", ""), "website": "",
-            "latitude": (feature.get("geometry", {}).get("coordinates") or ["", ""])[1],
-            "longitude": (feature.get("geometry", {}).get("coordinates") or ["", ""])[0],
+            "latitude": coordinates[1], "longitude": coordinates[0],
             "url": props.get("datasource", {}).get("raw", {}).get("url", ""),
         }, "geoapify", city, category))
     return results
@@ -669,6 +672,8 @@ def run_auto(
             errors["geoapify"] = str(exc)
 
     suppressed_keys = load_suppression()
+    for lead in collected:
+        lead["lead_id"] = _fingerprint(lead)
     safe_rows = filter_suppressed(collected, suppressed_keys)
     with LeadStore(str(configured_db)) as store:
         before = store.stats()["total"]
