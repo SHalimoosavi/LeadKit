@@ -213,7 +213,7 @@ def _fingerprint(lead: Mapping[str, Any]) -> str:
     if phone or domain:
         identity = "|".join((name, phone, domain))
     elif name and _text(lead.get("kind")) == "demand":
-        description = re.sub(r"\\W+", " ", _text(lead.get("description")).casefold())[:160]
+        description = re.sub(r"\W+", " ", _text(lead.get("description")).casefold())[:160]
         identity = "|".join((name, _text(lead.get("title")).casefold(), description))
     elif name:
         identity = "|".join((name, _text(lead.get("city")).casefold(),
