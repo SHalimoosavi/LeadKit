@@ -175,7 +175,7 @@ def test_preflight_and_csv_export(running_server, tmp_path):
     base, token, server = running_server
     from leadkit.auto_engine import LeadStore
     with LeadStore(server.db_path) as store:
-        store.upsert({"name": "Export Demo", "phone": "+91 00000 00009",
+        store.upsert({"name": "Export Demo", "phone": "+91 00000 00001",
                       "city": "Warangal", "category": "dentist", "score": 90,
                       "kind": "supply", "source": "osm", "status": "new"})
     origin = "http://127.0.0.1:{}".format(server.server_port)
