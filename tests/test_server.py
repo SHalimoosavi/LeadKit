@@ -114,7 +114,7 @@ def test_api_discover_leads_status_pitch_suppression_and_export(running_server, 
         {"lead_id": lead_id, "sender": "Ali", "brand": "Studio", "language": "fr"})
     assert status == 400
     status, exported, _headers = call(base, "/api/export", token)
-    assert status == 200 and len(exported["leads"]) == 1
+    assert status == 200 and exported["leads"] == []
     status, _suppression, _headers = call(
         base, "/api/suppress", token, "POST",
         {"action": "add", "value": "+91 00000 00001"})
