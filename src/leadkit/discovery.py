@@ -70,7 +70,11 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
     try:
         return min(60.0, max(1.0, float(value)))
     except (TypeError, ValueError):
-        return 2.0
+        try:
+            parsed = email.utils.parsedate_to_datetime(value)
+            return min(60.0, max(1.0, parsed.timestamp() - time.time()))
+        except (TypeError, ValueError, OverflowError):
+            return 2.0
 
 
 class OSMDiscovery:
