@@ -108,7 +108,7 @@ def test_google_places_requires_key_and_filters_existing_websites(monkeypatch):
             return False
         def read(self, size):
             return json.dumps({"places": [
-                {"displayName": {"text": "No Website"}, "nationalPhoneNumber": "+91 9000000000",
+                {"displayName": {"text": "No Website"}, "nationalPhoneNumber": "+91 00000 00001",
                  "location": {"latitude": 17.9, "longitude": 79.5}},
                 {"displayName": {"text": "Has Website"}, "websiteUri": "https://example.test"}
             ]}).encode()
