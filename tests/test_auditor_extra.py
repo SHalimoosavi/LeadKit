@@ -33,7 +33,7 @@ def test_validate_url_accepts_public_host_and_rejects_credentials(monkeypatch):
     _public_dns(monkeypatch)
     assert validate_url("example.test").scheme == "https"
     with pytest.raises(AuditError, match="credentials"):
-        validate_url("https://user:pass@example.invalid")
+        validate_url("https://user:pass@example.test")
 
 
 def test_validate_url_reports_dns_failure(monkeypatch):
@@ -106,11 +106,11 @@ def test_social_contact_and_mailto_helpers():
     page = PageParser()
     page.feed('<a href="https://instagram.com/acme">Social</a>'
               '<a href="/contact">Contact</a><a href="/about">About</a>'
-              '<a href="/support">Support</a><a href="mailto:hello@example.invalid">Email</a>'
-              '<a href="mailto:bad@elsewhere.invalid">External</a>')
+              '<a href="/support">Support</a><a href="mailto:hello@example.test">Email</a>'
+              '<a href="mailto:bad@elsewhere.test">External</a>')
     assert len(_social_links(page, "https://example.test/")) == 1
     assert len(_contact_urls(page, "https://example.test/")) == 2
-    assert _mailto_emails(page, "https://example.test/") == ["hello@example.invalid"]
+    assert _mailto_emails(page, "https://example.test/") == ["hello@example.test"]
 
 
 def test_contact_discovery_uses_at_most_two_same_domain_pages():
@@ -119,14 +119,14 @@ def test_contact_discovery_uses_at_most_two_same_domain_pages():
             self.visited = []
         def fetch(self, url):
             self.visited.append(url)
-            return {"html": '<a href="mailto:contact@example.invalid">Contact</a>'}
+            return {"html": '<a href="mailto:contact@example.test">Contact</a>'}
 
     home = PageParser()
     home.feed('<a href="/contact">Contact</a><a href="/about">About</a>'
               '<a href="/support">Support</a>')
     fake = FakeAuditor()
     emails = discover_contact_emails(fake, "https://example.test/", home)
-    assert emails == ["contact@example.invalid"]
+    assert emails == ["contact@example.test"]
     assert len(fake.visited) == 2
 
 
@@ -134,7 +134,7 @@ def test_audit_lead_live_path_and_cache(monkeypatch, tmp_path):
     _public_dns(monkeypatch)
     html = ('<title>Example Dental Clinic Site</title><meta name="viewport" content="width=device-width">'
             '<meta name="description" content="Dental"><h1>Dental</h1>'
-            '<a href="mailto:hello@example.invalid">Email</a><a href="tel:+91 00000 00001">Call</a>')
+            '<a href="mailto:hello@example.test">Email</a><a href="tel:+91 00000 00001">Call</a>')
     class FakeAuditor:
         calls = 0
         def fetch(self, url):
@@ -146,9 +146,9 @@ def test_audit_lead_live_path_and_cache(monkeypatch, tmp_path):
     lead = {"name": "Example", "website": "https://example.test"}
     first = audit_lead(lead, fake, cache)
     assert first["status"] == "live"
-    assert first["email"] == "hello@example.invalid"
+    assert first["email"] == "hello@example.test"
     second = audit_lead(lead, fake, cache)
-    assert second["email"] == "hello@example.invalid"
+    assert second["email"] == "hello@example.test"
     assert fake.calls == 1
 
 
