@@ -31,3 +31,9 @@ leadkit-dashboard.json
 leadkit.toml
 .env
 .env.*
+
+# Lead exports and generated audit/pitch JSON
+lead-*.json
+leads*.json
+audit*.json
+pitches*.json
