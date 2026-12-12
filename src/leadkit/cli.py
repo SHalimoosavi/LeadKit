@@ -13,6 +13,9 @@ from .csvio import read_leads, write_leads
 from .discovery import discover_osm
 from .providers.google_places import discover_google_places
 from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
+from .demos import generate_demos
+from .outreach import prepare_pitches, write_pitches, walk_pitches
+from .suppression import filter_suppressed, load_suppression, update_suppression
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -49,6 +52,8 @@ def _parser() -> argparse.ArgumentParser:
     demo.add_argument("--brand", default="LeadKit")
     demo.add_argument("--theme", choices=("clinic", "restaurant", "salon", "gym", "coaching", "generic"), default="generic")
     demo.add_argument("--out", default="demos")
+    demo.add_argument("--cc", default="91")
+    demo.add_argument("--min-score", type=int, default=80)
     demo.add_argument("--dry-run", action="store_true")
     pitch = sub.add_parser("pitch", help="prepare opt-out-aware outreach drafts")
     pitch.add_argument("input", nargs="?")
@@ -56,6 +61,13 @@ def _parser() -> argparse.ArgumentParser:
     pitch.add_argument("--brand", default="")
     pitch.add_argument("--language", choices=("en", "hinglish", "hi", "te"), default="en")
     pitch.add_argument("--walk", action="store_true")
+    pitch.add_argument("--cc", default="91")
+    pitch.add_argument("--min-score", type=int, default=40)
+    pitch.add_argument("--demo-base", default="")
+    pitch.add_argument("--daily-cap", type=int, default=None)
+    pitch.add_argument("--cooldown-days", type=int, default=None)
+    pitch.add_argument("--state-path", default=None)
+    pitch.add_argument("--out", default="pitches.csv")
     pitch.add_argument("--dry-run", action="store_true")
     run = sub.add_parser("run", help="run the complete lead pipeline")
     run.add_argument("--city")
@@ -82,27 +94,18 @@ def _load_rows(path: str) -> List[Dict[str, Any]]:
 
 
 def _suppression(args: argparse.Namespace) -> int:
-    path = Path("data/suppression.txt")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    values = set(path.read_text(encoding="utf-8").splitlines()) if path.exists() else set()
     if args.action == "list":
-        for value in sorted(values):
+        for value in sorted(load_suppression()):
             print(value)
         return 0
     if not args.value:
         raise ValueError("suppress {} requires a phone, email, or lead ID".format(args.action))
-    value = args.value.strip().lower()
-    if args.action == "add":
-        values.add(value)
-    else:
-        values.discard(value)
-    path.write_text("\n".join(sorted(values)) + ("\n" if values else ""), encoding="utf-8")
+    update_suppression(args.action, args.value)
     print("{} suppression entry.".format("Added" if args.action == "add" else "Removed"))
     return 0
 
-
 def _stats(path: str) -> int:
-    rows = _load_rows(path)
+    rows = filter_suppressed(_load_rows(path), load_suppression())
     counts: Dict[str, int] = {}
     for row in rows:
         status = str(row.get("status", "unknown"))
@@ -136,7 +139,7 @@ def _write_audit(prefix: str, rows: List[Dict[str, Any]]) -> None:
 def _audit_command(args: argparse.Namespace, config: Dict[str, Any]) -> int:
     if not args.input:
         raise ValueError("audit requires an input CSV or JSON file")
-    leads = _load_rows(args.input)
+    leads = filter_suppressed(_load_rows(args.input), load_suppression())
     if args.limit > 0:
         leads = leads[:args.limit]
     if args.dry_run:
@@ -184,6 +187,37 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _stats(args.input)
         if args.command == "audit":
             return _audit_command(args, settings)
+        if args.command == "demo":
+            if not args.input:
+                raise ValueError("demo requires an audit JSON or CSV input")
+            rows = filter_suppressed(_load_rows(args.input), load_suppression())
+            if args.dry_run:
+                print("Dry run: {} unsuppressed leads considered; no pages written.".format(len(rows)))
+                return 0
+            count = generate_demos(rows, args.brand, args.theme, args.out, args.cc, args.min_score)
+            print("Generated {} local demo pages -> {}/".format(count, args.out))
+            return 0
+        if args.command == "pitch":
+            if not args.input:
+                raise ValueError("pitch requires an audit JSON or CSV input")
+            if not args.sender.strip() or not args.brand.strip():
+                raise ValueError("pitch requires --sender and --brand")
+            rows = filter_suppressed(_load_rows(args.input), load_suppression())
+            outreach_config = settings.get("outreach", {})
+            daily_cap = args.daily_cap if args.daily_cap is not None else int(outreach_config.get("daily_cap", 30))
+            cooldown = args.cooldown_days if args.cooldown_days is not None else int(outreach_config.get("cooldown_days", 30))
+            state_path = args.state_path or outreach_config.get("state_path", "outreach-state.json")
+            if args.dry_run:
+                print("Dry run: {} unsuppressed leads considered; no drafts or links written.".format(len(rows)))
+                return 0
+            pitches = prepare_pitches(rows, args.sender, args.brand, args.language, args.cc,
+                                      args.demo_base, args.min_score, load_suppression())
+            count = write_pitches(args.out, pitches)
+            print("Prepared {} outreach drafts -> {}".format(count, args.out))
+            if args.walk:
+                confirmed = walk_pitches(pitches, str(state_path), daily_cap, cooldown)
+                print("Manually confirmed sends: {}".format(confirmed))
+            return 0
         if args.command == "discover":
             if args.csv_path:
                 rows = read_leads(args.csv_path)
@@ -195,8 +229,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 else:
                     key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
                     rows = discover_google_places(args.city, args.category, args.radius, key)
+            rows = filter_suppressed(rows, load_suppression())
             if args.dry_run:
-                print("Dry run: {} leads found; no output written.".format(len(rows)))
+                print("Dry run: {} unsuppressed leads found; no output written.".format(len(rows)))
                 return 0
             count = write_leads(args.out, rows)
             print("Discovered/imported {} leads -> {}".format(count, args.out))

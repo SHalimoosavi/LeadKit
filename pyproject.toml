@@ -45,3 +45,6 @@ no_implicit_optional = true
 "audit.py" = ["E741"]
 "demo.py" = ["E741"]
 "pitch.py" = ["E741"]
+
+[tool.setuptools.package-data]
+"leadkit.templates" = ["*.txt"]

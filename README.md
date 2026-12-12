@@ -25,7 +25,7 @@ LeadKit stores files on your device. It does not upload lead lists to a LeadKit 
     leadkit suppress list
     leadkit stats audit.json
 
-OSM discovery, CSV import and the secure website audit engine are available in Phases 2–3. Audits validate public IP destinations, obey robots.txt, limit redirects and response sizes, and cache results locally in SQLite. Use --allow-local only for sites you control. The optional Google Places and PageSpeed providers require your own API keys and may require billing. Demo, outreach and full-pipeline workflows are being completed in later phases. See CHANGELOG.md.
+OSM discovery, CSV import and the secure website audit engine are available in Phases 2–3. Audits validate public IP destinations, obey robots.txt, limit redirects and response sizes, and cache results locally in SQLite. Use --allow-local only for sites you control. The optional Google Places and PageSpeed providers require your own API keys and may require billing. Niche demo pages and opt-out-aware outreach drafts are available in Phase 4. Edit the templates under src/leadkit/templates/. Manual WhatsApp walk mode opens a draft for your review; you must tap Send. It enforces a 30-send daily cap and 30-day per-lead cooldown by default. The end-to-end run command is being completed in Phase 5. See CHANGELOG.md.
 
 ## Configuration
 

@@ -1,0 +1,5 @@
+नमस्ते {name}, मैं {brand} से {sender} बोल रहा हूँ। {hook}
+
+{ask}
+
+{opt_out}
