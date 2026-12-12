@@ -6,7 +6,7 @@ def test_detects_common_credential_formats_without_echoing_values():
         "AKIA" + "A" * 16,
         "ghp_" + "a" * 36,
         "github_pat_" + "a" * 55,
-        "xoxb-" + "1234567890-abcdef",
+        "xoxb-" + ("12345" + "67890") + "-abcdef",
         "AIza" + "a" * 35,
         "sk_live_" + "a" * 30,
         "-----BEGIN " + "RSA PRIVATE KEY" + "-----",
