@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import ipaddress
+import http.client
+import ssl
 from contextlib import closing
 import json
 import re
@@ -40,28 +42,97 @@ class AuditError(RuntimeError):
     """Raised when a URL is unsafe or cannot be audited."""
 
 
-def validate_url(url: str, allow_local: bool = False) -> urllib.parse.ParseResult:
+class TLSVerificationError(AuditError):
+    """Raised when a server certificate cannot be verified."""
+
+
+def _parse_url(url: str) -> urllib.parse.ParseResult:
     parsed = urllib.parse.urlparse(url if "://" in url else "https://" + url)
     if parsed.scheme.lower() not in ("http", "https"):
         raise AuditError("Only http and https URLs are allowed")
     if not parsed.hostname or parsed.username or parsed.password:
         raise AuditError("URL must contain a hostname and no embedded credentials")
-    if not allow_local:
-        try:
-            addresses = socket.getaddrinfo(parsed.hostname, parsed.port or
-                                           (443 if parsed.scheme == "https" else 80))
-        except OSError as exc:
-            raise AuditError("DNS lookup failed for {}: {}".format(parsed.hostname, exc)) from exc
-        if not addresses:
-            raise AuditError("Hostname resolved to no addresses")
-        for address in addresses:
-            ip = ipaddress.ip_address(str(address[4][0]).split("%", 1)[0])
-            if not ip.is_global:
-                raise AuditError("Blocked non-public destination: {}".format(ip))
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise AuditError("URL contains an invalid port") from exc
     return parsed
 
 
+def _is_public_address(ip: Any) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if isinstance(ip, ipaddress.IPv4Address) and ip in ipaddress.ip_network("100.64.0.0/10"):
+        return False
+    return bool(
+        ip.is_global
+        and not ip.is_loopback
+        and not ip.is_private
+        and not ip.is_link_local
+        and not ip.is_multicast
+        and not ip.is_reserved
+        and not ip.is_unspecified
+    )
+
+
+def _resolve_addresses(host: str, port: int, resolver: Any,
+                       allow_local: bool = False) -> List[str]:
+    try:
+        records = resolver(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise AuditError("DNS lookup failed for {}: {}".format(host, exc)) from exc
+    if not records:
+        raise AuditError("Hostname resolved to no addresses")
+    addresses: List[str] = []
+    for record in records:
+        try:
+            ip = ipaddress.ip_address(str(record[4][0]).split("%", 1)[0])
+        except (IndexError, ValueError) as exc:
+            raise AuditError("DNS returned an invalid IP address for {}".format(host)) from exc
+        if not allow_local and not _is_public_address(ip):
+            raise AuditError("Blocked non-public destination: {}".format(ip))
+        addresses.append(str(ip))
+    return addresses
+
+
+def validate_url(url: str, allow_local: bool = False) -> urllib.parse.ParseResult:
+    parsed = _parse_url(url)
+    if not allow_local:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        _resolve_addresses(parsed.hostname or "", port, socket.getaddrinfo, False)
+    return parsed
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """HTTP connection that dials an already validated address, not DNS again."""
+    def __init__(self, host: str, port: int, connect_ip: str, timeout: int) -> None:
+        super().__init__(host, port, timeout=timeout)
+        self.connect_ip = connect_ip
+
+    def connect(self) -> None:
+        self.sock = socket.create_connection(
+            (self.connect_ip, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self._tunnel()
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to an IP while retaining hostname SNI and Host."""
+    def __init__(self, host: str, port: int, connect_ip: str, timeout: int,
+                 context: ssl.SSLContext) -> None:
+        super().__init__(host, port, timeout=timeout, context=context)
+        self.connect_ip = connect_ip
+
+    def connect(self) -> None:
+        sock = socket.create_connection(
+            (self.connect_ip, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self._tunnel()
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Legacy helper retained for compatibility tests; SafeAuditor redirects manually."""
     def __init__(self, allow_local: bool, rate_limit: Any) -> None:
         super().__init__()
         self.allow_local = allow_local
