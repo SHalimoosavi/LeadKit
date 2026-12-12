@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json
 import urllib.request
-from typing import Any, Dict, List
+from typing import Dict, List
 
 ENDPOINT = "https://places.googleapis.com/v1/places:searchText"
 
