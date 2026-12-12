@@ -276,6 +276,32 @@ class _Handler(BaseHTTPRequestHandler):
                     result = audit_lead(lead, auditor, cache, audit_config.get("weights", {}))
                     self._send_json(200, {"audit": result})
                     return
+                if path == "/api/outreach/confirm":
+                    lead_id = str(payload.get("lead_id", "")).strip()
+                    with LeadStore(self.server.db_path) as store:
+                        lead = _lead_by_id(store, lead_id)
+                    if lead is None:
+                        self._send_json(404, {"error": "Lead not found"})
+                        return
+                    guard = OutreachGuard(**_guard_settings(self.server.config))
+                    try:
+                        guard.record_sent(lead)
+                    except RuntimeError as exc:
+                        self._send_json(409, {"error": str(exc)})
+                        return
+                    self._send_json(200, {"confirmed": True, "daily": guard.daily_status()})
+                    return
+                if path == "/api/outreach/cancel":
+                    lead_id = str(payload.get("lead_id", "")).strip()
+                    with LeadStore(self.server.db_path) as store:
+                        lead = _lead_by_id(store, lead_id)
+                    if lead is None:
+                        self._send_json(404, {"error": "Lead not found"})
+                        return
+                    guard = OutreachGuard(**_guard_settings(self.server.config))
+                    cancelled = guard.cancel_reservation(lead)
+                    self._send_json(200, {"cancelled": cancelled, "daily": guard.daily_status()})
+                    return
                 if path == "/api/pitch":
                     lead_id = str(payload.get("lead_id", "")).strip()
                     sender = str(payload.get("sender", "")).strip()
@@ -289,6 +315,11 @@ class _Handler(BaseHTTPRequestHandler):
                         self._send_json(404, {"error": "Lead not found"})
                         return
                     settings = _guard_settings(self.server.config)
+                    guard = OutreachGuard(**settings)
+                    existing_draft = guard.get_reservation(lead)
+                    if existing_draft:
+                        self._send_json(200, {"draft": existing_draft, "blocked": False, "reserved": True})
+                        return
                     general = self.server.config.get("general", {})
                     pitch_lead = dict(lead)
                     pitch_lead["status"] = "no_website" if not str(lead.get("website", "")).strip() else "live"
@@ -298,8 +329,15 @@ class _Handler(BaseHTTPRequestHandler):
                         [pitch_lead], sender, brand, language=language,
                         country_code=str(general.get("country_code", "91")), min_score=0,
                         suppressed=load_suppression(), **settings)
-                    self._send_json(200, {"draft": drafts[0] if drafts else None,
-                                          "blocked": not bool(drafts)})
+                    if not drafts:
+                        self._send_json(200, {"draft": None, "blocked": True, "reserved": False})
+                        return
+                    try:
+                        reserved_draft = guard.reserve(lead, drafts[0])
+                    except RuntimeError:
+                        self._send_json(200, {"draft": None, "blocked": True, "reserved": False})
+                        return
+                    self._send_json(200, {"draft": reserved_draft, "blocked": False, "reserved": True})
                     return
                 if path == "/api/suppress":
                     action = str(payload.get("action", "add"))
