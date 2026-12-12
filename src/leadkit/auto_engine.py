@@ -24,9 +24,14 @@ from urllib.parse import urlparse
 from .csvio import read_leads
 from .discovery import OSMDiscovery, USER_AGENT, discover_osm
 from .suppression import filter_suppressed, load_suppression
+from .source_registry import load_source_registry
 
-DEFAULT_SOURCES = ("osm", "wikidata", "hackernews", "remoteok",
-                   "weworkremotely", "github_issues")
+def _default_sources() -> Tuple[str, ...]:
+    return tuple(name for name, manifest in load_source_registry().items()
+                 if manifest.get("enabled_by_default") is True)
+
+
+DEFAULT_SOURCES = _default_sources()
 DEFAULT_KEYWORDS = (
     "need a website", "looking for a developer", "hire a developer",
     "freelance developer", "MVP", "app developer", "build an app",
@@ -598,9 +603,15 @@ def run_auto(
     categories = [str(x) for x in settings.get("categories", [])]
     keywords = [str(x) for x in settings.get("keywords", DEFAULT_KEYWORDS)]
     enabled = list(source_filter or settings.get("enabled_sources", DEFAULT_SOURCES))
-    unknown = sorted(set(enabled) - set(DEFAULT_SOURCES) - {"csv", "data_gov_in", "geoapify"})
+    registry = load_source_registry()
+    unknown = sorted(set(enabled) - set(registry))
     if unknown:
-        raise AutoEngineError("Unknown or legally disabled source(s): {}".format(", ".join(unknown)))
+        raise AutoEngineError("Unknown source(s): {}".format(", ".join(unknown)))
+    disabled = sorted(name for name in enabled if str(
+        registry[name].get("legal_status", "")).startswith(
+            ("disabled", "prohibited", "not_enabled")))
+    if disabled:
+        raise AutoEngineError("Source(s) disabled by their terms: {}".format(", ".join(disabled)))
     if not cities and any(source in enabled for source in ("osm", "wikidata", "geoapify")):
         raise AutoEngineError("Configure [auto].cities in leadkit.toml before enabling place sources")
     if not categories and any(source in enabled for source in ("osm", "wikidata", "geoapify")):
