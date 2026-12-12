@@ -64,10 +64,10 @@ def test_discovery_extracts_contact_tags_and_deduplicates(monkeypatch):
     payload = {"elements": [
         {"type": "way", "center": {"lat": 17.9, "lon": 79.5},
          "tags": {"name": "Repair One", "craft": "electronics_repair",
-                  "contact:phone": "1234567890", "contact:email": "help@example.test"}},
+                  "contact:phone": "+91 00000 00001", "contact:email": "help@example.invalid"}},
         {"type": "node", "lat": 17.9, "lon": 79.5,
          "tags": {"name": "Repair One", "craft": "electronics_repair",
-                  "contact:phone": "1234567890"}},
+                  "contact:phone": "+91 00000 00001"}},
     ]}
     calls = []
     def requester(url, data, timeout):
@@ -78,8 +78,8 @@ def test_discovery_extracts_contact_tags_and_deduplicates(monkeypatch):
     client = OSMDiscovery(mirrors=("https://overpass.test",), requester=requester)
     leads = client.discover("Warangal", "repair")
     assert len(leads) == 1
-    assert leads[0]["phone"] == "1234567890"
-    assert leads[0]["email"] == "help@example.test"
+    assert leads[0]["phone"] == "+91 00000 00001"
+    assert leads[0]["email"] == "help@example.invalid"
     assert leads[0]["category"] == "electronics_repair"
 
 
