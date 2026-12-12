@@ -57,6 +57,14 @@ leadkit suppress add +91 00000 00001
 leadkit suppress list
 ```
 
+### Local dashboard server (Phase 7a)
+
+```sh
+leadkit serve
+```
+
+The server binds to `127.0.0.1:8765` by default, prints a one-run API token, and serves the packaged local app at `http://127.0.0.1:8765/app/`. Keep the token private and stop the server with Ctrl+C. The server does not expose the SQLite database file.
+
 ### Troubleshooting discover
 
 - Run `leadkit doctor` to check Nominatim and every configured Overpass mirror, including HTTP status and response latency.

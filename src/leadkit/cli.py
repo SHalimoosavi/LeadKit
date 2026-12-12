@@ -173,6 +173,11 @@ def _parser() -> argparse.ArgumentParser:
     doctor = sub.add_parser("doctor", help="check local setup and provider reachability")
     doctor.add_argument("--offline", action="store_true", help="skip network checks")
     doctor.add_argument("--verbose", action="store_true")
+    serve = sub.add_parser("serve", help="start the authenticated local dashboard API")
+    serve.add_argument("--host", choices=("127.0.0.1", "localhost", "::1"), default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--db", default=None, help="private local SQLite database path")
+    serve.add_argument("--verbose", action="store_true")
     return parser
 
 
@@ -315,6 +320,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                     print("{} {}: HTTP {}; {:.0f} ms — {}".format(
                         label, url, status if status is not None else "unavailable", latency, message))
             return 0 if writable else 1
+        if args.command == "serve":
+            from .server import serve as serve_local
+            auto_config = settings.get("auto", {})
+            database = args.db or auto_config.get("database_path", "~/.leadkit/leads.sqlite3")
+            serve_local(args.host, args.port, str(database), settings)
+            return 0
         if args.command == "stats":
             if args.db:
                 if not Path(args.db).expanduser().is_file():
