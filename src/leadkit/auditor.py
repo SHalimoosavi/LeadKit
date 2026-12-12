@@ -218,7 +218,7 @@ class SafeAuditor:
                 else:
                     parser.parse(["User-agent: *", "Disallow: /"])
             except (AuditError, OSError):
-                parser.disallow_all = True
+                parser.parse(["User-agent: *", "Disallow: /"])
             self.robots_cache[origin] = parser
         return self.robots_cache[origin].can_fetch(self.user_agent, url)
 
