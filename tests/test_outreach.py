@@ -1,5 +1,4 @@
 import multiprocessing
-import pytest
 import leadkit.outreach_guard as guard_module
 import json
 from datetime import date
