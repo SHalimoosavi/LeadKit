@@ -190,7 +190,7 @@ class OSMDiscovery:
             normalized_name = " ".join(re.sub(r"[^\w]+", " ", normalized_name).split())
             phone = re.sub(r"\D", "", tags.get("phone", tags.get("contact:phone", "")))
             normalized_address = unicodedata.normalize("NFKC", address).casefold()
-            normalized_address = " ".join(re.sub(r"[^\\w]+", " ", normalized_address).split())
+            normalized_address = " ".join(re.sub(r"[^\w]+", " ", normalized_address).split())
             if normalized_address:
                 location_key = ("address", normalized_address)
             else:
