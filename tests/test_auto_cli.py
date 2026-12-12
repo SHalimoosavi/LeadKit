@@ -31,9 +31,13 @@ def test_export_and_stats_use_sqlite_database(tmp_path, monkeypatch, capsys):
     with LeadStore(db) as store:
         store.upsert({"name": "Dental One", "phone": "9876543210",
                       "city": "Warangal", "category": "dentist", "source": "osm"})
+        store.upsert({"name": "Gym One", "phone": "9876543211",
+                      "city": "Warangal", "category": "gym", "source": "osm"})
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "suppression.txt").write_text("9876543210\\n", encoding="utf-8")
     out = tmp_path / "dashboard.json"
     assert main(["export", "--dashboard", str(out), "--db", db]) == 0
     payload = json.loads(out.read_text(encoding="utf-8"))
-    assert payload["leads"][0]["name"] == "Dental One"
+    assert payload["leads"][0]["name"] == "Gym One"
     assert main(["stats", "--db", db]) == 0
     assert "Leads: 1" in capsys.readouterr().out
