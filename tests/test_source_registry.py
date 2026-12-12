@@ -4,7 +4,9 @@ from leadkit.source_registry import load_source_registry
 
 
 def test_every_registered_source_has_terms_rate_auth_and_legal_status():
-    root = Path(__file__).resolve().parents[1] / "src" / "leadkit" / "sources"
+    repository = Path(__file__).resolve().parents[1]
+    root = repository / "src" / "leadkit" / "sources"
+    source_docs = repository / "sources"
     manifests = sorted(root.glob("*/source.toml"))
     registry = load_source_registry()
     assert len(manifests) >= 12
@@ -16,3 +18,5 @@ def test_every_registered_source_has_terms_rate_auth_and_legal_status():
         assert isinstance(data.get("auth_required"), bool)
         assert isinstance(data.get("enabled_by_default"), bool)
         assert data.get("legal_status")
+        assert (source_docs / slug / "source.toml").read_text(encoding="utf-8") == (
+            root / slug / "source.toml").read_text(encoding="utf-8")
