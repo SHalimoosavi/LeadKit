@@ -159,7 +159,7 @@ class SafeAuditor:
                 time.sleep(delay)
             _host_last[host] = time.monotonic()
 
-    def _open(self, url: str) -> Tuple[bytes, str, int, float]:
+    def _open(self, url: str) -> Tuple[bytes, str, int, float, str]:
         parsed = validate_url(url, self.allow_local)
         host = parsed.hostname or ""
         last_error: Optional[BaseException] = None
@@ -182,7 +182,7 @@ class SafeAuditor:
                         raise AuditError("Response exceeds the {} byte limit".format(self.max_bytes))
                     charset = response.headers.get_content_charset() or "utf-8"
                     html = raw.decode(charset, "replace")
-                    return raw, html, response.status, time.monotonic() - started
+                    return raw, html, response.status, time.monotonic() - started, final_url
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
@@ -207,7 +207,7 @@ class SafeAuditor:
             robots_url = origin + "/robots.txt"
             parser = urllib.robotparser.RobotFileParser(robots_url)
             try:
-                _, text, status, _ = self._open(robots_url)
+                _, text, status, _, _ = self._open(robots_url)
                 if status >= 500:
                     parser.disallow_all = True
                 else:
@@ -226,7 +226,7 @@ class SafeAuditor:
         parsed = validate_url(url, self.allow_local)
         if not self._robots_allowed(url):
             raise AuditError("Blocked by robots.txt")
-        raw, html, status, elapsed = self._open(url)
+        raw, html, status, elapsed, final_url = self._open(url)
         return {"ok": 200 <= status < 400, "html": html, "bytes": len(raw),
                 "status_code": status, "final_url": url, "secs": round(elapsed, 2),
                 "scheme": parsed.scheme}
