@@ -18,6 +18,37 @@ NOTICE = ("Compliance reminder: use public business information responsibly. Con
           "This is general information, not legal advice. LeadKit never sends messages automatically.")
 
 
+def _notice_marker() -> Path:
+    """Return the per-user notice marker path, honoring XDG_CONFIG_HOME."""
+    config_home = os.environ.get("XDG_CONFIG_HOME")
+    root = Path(config_home).expanduser() if config_home else Path.home() / ".config"
+    return root / "leadkit" / ".notice-shown"
+
+
+def _show_notice_once() -> None:
+    """Show the compliance notice without making an unwritable config dir fatal."""
+    marker = _notice_marker()
+    if marker.exists():
+        return
+    print(NOTICE, file=sys.stderr)
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("shown\n", encoding="utf-8")
+    except OSError:
+        # A read-only home/config directory must not prevent the requested command.
+        return
+
+
+def _is_read_only(args: argparse.Namespace) -> bool:
+    if args.command == "stats":
+        return True
+    if args.command == "suppress" and args.action == "list":
+        return True
+    if bool(getattr(args, "dry_run", False)):
+        return True
+    return False
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="leadkit", description="Free, local-first lead toolkit.")
     parser.add_argument("--version", action="version", version="leadkit {}".format(__version__))
@@ -113,10 +144,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         config = load_config(args.config)
         merge_config(config, {k: v for k, v in vars(args).items()
                               if k not in ("config", "command") and v is not None})
-        marker = Path(".leadkit-notice-shown")
-        if not marker.exists():
-            print(NOTICE, file=sys.stderr)
-            marker.write_text("shown\n", encoding="utf-8")
+        if not _is_read_only(args):
+            _show_notice_once()
         if args.command == "suppress":
             return _suppression(args)
         if args.command == "stats":
