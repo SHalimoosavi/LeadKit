@@ -79,15 +79,10 @@ def test_doctor_online_uses_offline_stubbed_checks(tmp_path, monkeypatch, capsys
 def test_discover_writes_output_and_reports_counts(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     import leadkit.cli as cli
-    class FakeDiscovery:
-        def __init__(self, **kwargs):
-            pass
-        def discover(self, city, category, radius, limit):
-            return [
-                {"name": "Clinic A", "website": "", "phone": "111"},
-                {"name": "Clinic B", "website": "https://example.invalid", "phone": "222"},
-            ]
-    monkeypatch.setattr(cli, "OSMDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "discover_osm", lambda city, category, radius: [
+        {"name": "Clinic A", "website": "", "phone": "111"},
+        {"name": "Clinic B", "website": "https://example.invalid", "phone": "222"},
+    ])
     assert main(["discover", "--city", "Warangal", "--category", "dentist"]) == 0
     assert (tmp_path / "leads.csv").is_file()
     output = capsys.readouterr().out

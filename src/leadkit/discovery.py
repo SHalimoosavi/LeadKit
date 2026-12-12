@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import math
 import random
 import re
 import sys
@@ -310,7 +311,7 @@ class OSMDiscovery:
                 elements = elements[:limit]
                 break
         leads: List[Dict[str, str]] = []
-        seen: set[tuple[str, str, str]] = set()
+        seen: set[tuple[str, str, tuple[object, ...]]] = set()
         for element in elements:
             tags = element.get("tags") or {}
             if tags.get("website") or tags.get("contact:website") or not tags.get("name"):
@@ -323,10 +324,9 @@ class OSMDiscovery:
             normalized_name = _normal(tags["name"])
             phone = re.sub(r"\D", "", tags.get("phone", tags.get("contact:phone", "")))
             normalized_address = _normal(address)
-            if phone:
-                identity = (normalized_name, "phone", phone)
-            else:
-                identity = (normalized_name, "location", normalized_address or "{},{}".format(elat, elon))
+            location_key: tuple[object, ...] = (
+                "coords", round(float(elat), 4), round(float(elon), 4))
+            identity = (normalized_name, phone, location_key)
             if identity in seen:
                 continue
             seen.add(identity)

@@ -8,8 +8,10 @@ from leadkit.discovery import DiscoveryError, OSMDiscovery
 
 def test_build_query_includes_nodes_ways_and_missing_website_filter():
     query = OSMDiscovery.build_query(17.98, 79.59, 15, "dentist")
-    assert 'node(around:15000,17.98,79.59)' in query
-    assert 'way(around:15000,17.98,79.59)' in query
+    assert query.startswith("[out:json][timeout:25]")
+    assert "node(" in query and "way(" in query
+    assert "around:" not in query
+    assert "out center tags;" in query
     assert '[!"website"]' in query
     assert '[!"contact:website"]' in query
 

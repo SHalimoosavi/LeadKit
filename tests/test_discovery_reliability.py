@@ -19,7 +19,7 @@ def _http_error(url, status, body=b"temporary failure", retry_after=None):
 def test_overpass_html_error_reports_mirror_status_and_clean_excerpt(tmp_path):
     mirror = "https://mirror-html.example/api"
     client = OSMDiscovery(mirrors=(mirror,), requester=lambda *a: b"<html><body>Proxy <b>overloaded</b></body></html>",
-                          sleeper=lambda _: None, cache_dir=str(tmp_path), jitter=lambda *_: 0)
+                          sleeper=lambda _: None, cache_dir=str(tmp_path), jitter=lambda *_: 0, cooldown_seconds=0)
     with pytest.raises(DiscoveryError) as error:
         client._overpass("[out:json];out;")
     message = str(error.value)
