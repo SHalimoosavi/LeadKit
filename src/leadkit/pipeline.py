@@ -4,7 +4,7 @@ import csv
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Mapping, Optional
 
 from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
 from .csvio import write_leads
