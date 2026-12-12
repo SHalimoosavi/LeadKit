@@ -27,7 +27,8 @@ def load_source_registry() -> Dict[str, Dict[str, Any]]:
             data["enabled_by_default"], bool
         ):
             raise ValueError("{} has invalid auth/default flags".format(manifest))
-        registry[manifest.parent.name] = data
+        slug = "osm" if manifest.parent.name == "openstreetmap" else manifest.parent.name
+        registry[slug] = data
     if not registry:
         raise RuntimeError("No LeadKit source manifests were packaged")
     return registry
