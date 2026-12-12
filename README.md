@@ -20,7 +20,7 @@ LeadKit stores files on your device. It does not upload lead lists to a LeadKit 
     leadkit audit leads.csv --out audit
     leadkit demo audit.json --brand "Your Studio" --theme clinic
     leadkit pitch audit.json --sender "Your name" --brand "Your Studio"
-    leadkit run --city "Warangal" --category dentist
+    leadkit run --city "Warangal" --category dentist --sender "Your name" --brand "Your Studio"
     leadkit suppress add +919876543210
     leadkit suppress list
     leadkit stats audit.json
@@ -41,6 +41,10 @@ Create leadkit.toml in your working directory. CLI flags take precedence over fi
     [audit]
     timeout_seconds = 12
     cache_ttl_days = 7
+
+    [outreach]
+    daily_cap = 30
+    cooldown_days = 30
 
 Python 3.11+ uses tomllib; Python 3.9-3.10 use a small fallback parser supporting sections and scalar strings, integers, floats and booleans.
 
