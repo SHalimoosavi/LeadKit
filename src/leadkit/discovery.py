@@ -6,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from threading import Lock
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 USER_AGENT = "LeadKit/0.2 (+https://github.com/SHalimoosavi/LeadKit)"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
