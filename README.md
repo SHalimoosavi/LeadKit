@@ -36,11 +36,20 @@ Create leadkit.toml in your working directory. CLI flags take precedence over fi
     country_code = "91"
 
     [discovery]
+    provider = "osm"
     radius_km = 15
 
     [audit]
     timeout_seconds = 12
     cache_ttl_days = 7
+
+    [demo]
+    theme = "generic"
+    min_score = 80
+
+    [pitch]
+    language = "en"
+    min_score = 40
 
     [outreach]
     daily_cap = 30
