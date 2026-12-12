@@ -2,12 +2,23 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import time
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
+from threading import Lock
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set
 
 from .suppression import canonical, lead_keys, load_suppression
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None  # type: ignore[assignment]
+
+_STATE_THREAD_LOCK = Lock()
 
 
 class OutreachGuard:
@@ -25,6 +36,62 @@ class OutreachGuard:
         self.state_path = Path(state_path)
         self.daily_cap = daily_cap
         self.cooldown_days = cooldown_days
+
+    @contextmanager
+    def _state_lock(self):
+        """Serialize state changes across threads and processes."""
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        with _STATE_THREAD_LOCK:
+            if fcntl is not None:
+                descriptor = os.open(str(self.state_path) + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+                stream = os.fdopen(descriptor, "a+")
+                try:
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+                    yield
+                finally:
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+                    stream.close()
+                return
+            lock_dir = Path(str(self.state_path) + ".lockdir")
+            deadline = time.monotonic() + 10.0
+            while True:
+                try:
+                    lock_dir.mkdir()
+                    break
+                except FileExistsError:
+                    try:
+                        if time.time() - lock_dir.stat().st_mtime > 120:
+                            lock_dir.rmdir()
+                            continue
+                    except OSError:
+                        pass
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Timed out waiting for the outreach state lock")
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                try:
+                    lock_dir.rmdir()
+                except OSError:
+                    pass
+
+    def _write_state(self, state: Dict[str, Any]) -> None:
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(
+            prefix=self.state_path.name + ".", suffix=".tmp", dir=str(self.state_path.parent))
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                json.dump(state, stream, ensure_ascii=False, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self.state_path)
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
 
     def _state(self) -> Dict[str, Any]:
         if not self.state_path.exists():
@@ -66,34 +133,35 @@ class OutreachGuard:
         return bool(last and time.time() - last < self.cooldown_days * 86400)
 
     def is_allowed(self, lead: Mapping[str, object]) -> bool:
-        return not self._blocked(lead, self._state())
+        with self._state_lock():
+            return not self._blocked(lead, self._state())
 
     def filter(self, leads: Iterable[Mapping[str, object]]) -> List[dict]:
-        state = self._state()
-        today = date.today().isoformat()
-        daily = state.get("daily", {})
-        remaining = max(0, self.daily_cap - int(daily.get(today, 0) or 0))
-        selected: List[dict] = []
-        for lead in leads:
-            if remaining <= 0:
-                break
-            if self._blocked(lead, state, check_daily=False):
-                continue
-            selected.append(dict(lead))
-            remaining -= 1
-        return selected
+        with self._state_lock():
+            state = self._state()
+            today = date.today().isoformat()
+            daily = state.get("daily", {})
+            remaining = max(0, self.daily_cap - int(daily.get(today, 0) or 0))
+            selected: List[dict] = []
+            for lead in leads:
+                if remaining <= 0:
+                    break
+                if self._blocked(lead, state, check_daily=False):
+                    continue
+                selected.append(dict(lead))
+                remaining -= 1
+            return selected
 
     def record_sent(self, lead: Mapping[str, object]) -> None:
-        state = self._state()
-        if self._blocked(lead, state):
-            raise RuntimeError("Outreach guard blocked this lead")
-        key = self._key(lead)
-        today = date.today().isoformat()
-        state["sent"][key] = time.time()
-        state["daily"][today] = int(state["daily"].get(today, 0) or 0) + 1
-        self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2),
-                                   encoding="utf-8")
+        with self._state_lock():
+            state = self._state()
+            if self._blocked(lead, state):
+                raise RuntimeError("Outreach guard blocked this lead")
+            key = self._key(lead)
+            today = date.today().isoformat()
+            state["sent"][key] = time.time()
+            state["daily"][today] = int(state["daily"].get(today, 0) or 0) + 1
+            self._write_state(state)
 
 
 def export_dashboard_guarded(db_path: str, output_path: str, limit: int = 0,
