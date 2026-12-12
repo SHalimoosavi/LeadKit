@@ -1,17 +1,15 @@
 """Opt-out-aware, human-confirmed outreach drafts and WhatsApp walk mode."""
 from __future__ import annotations
 import csv
-import json
 import shutil
 import subprocess
-import time
-from datetime import date
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Mapping, Optional
 from urllib.parse import quote
 
 from .demos import normalize_phone, slug
-from .suppression import canonical, lead_keys
+from .suppression import canonical, lead_keys, load_suppression
+from .outreach_guard import OutreachGuard
 
 OPTOUT = {
     "en": "Reply STOP and I will not contact you again.",
@@ -114,11 +112,16 @@ def build_message(lead: Mapping[str, object], sender: str, brand: str,
 def prepare_pitches(leads: Iterable[Mapping[str, object]], sender: str, brand: str,
                     language: str = "en", country_code: str = "91",
                     demo_base: str = "", min_score: int = 40,
-                    suppressed: Optional[set] = None) -> List[Dict[str, object]]:
-    suppressed_keys = {canonical(str(value)) for value in (suppressed or set())}
+                    suppressed: Optional[set] = None,
+                    state_path: str = "outreach-state.json",
+                    daily_cap: int = 30,
+                    cooldown_days: int = 30) -> List[Dict[str, object]]:
+    guard = OutreachGuard(suppressed=suppressed, state_path=state_path,
+                          daily_cap=daily_cap, cooldown_days=cooldown_days)
     rows: List[Dict[str, object]] = []
-    for lead in leads:
-        if lead_keys(lead) & suppressed_keys or int(str(lead.get("score", 0) or 0)) < min_score:
+    eligible = [lead for lead in leads
+                if int(str(lead.get("score", 0) or 0)) >= min_score]
+    for lead in guard.filter(eligible):
             continue
         number = normalize_phone(str(lead.get("phone", "")), country_code)
         email = str(lead.get("email", "")).strip()
@@ -162,33 +165,21 @@ def write_pitches(path: str, rows: Iterable[Mapping[str, object]]) -> int:
 
 def walk_pitches(rows: Iterable[Mapping[str, object]], state_path: str = "outreach-state.json",
                  daily_cap: int = 30, cooldown_days: int = 30,
-                 input_fn: Callable[[str], str] = input) -> int:
+                 input_fn: Callable[[str], str] = input,
+                 suppressed: Optional[set] = None) -> int:
     """Open draft links for a human; never submits or sends a message."""
-    if daily_cap < 1:
-        raise ValueError("Daily cap must be at least 1")
-    if cooldown_days < 0:
-        raise ValueError("Cooldown days cannot be negative")
-    path = Path(state_path)
-    state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    sent = state.setdefault("sent", {})
-    daily = state.setdefault("daily", {})
-    today = date.today().isoformat()
-    count = int(daily.get(today, 0))
+    guard = OutreachGuard(suppressed=suppressed if suppressed is not None else load_suppression(),
+                          state_path=state_path, daily_cap=daily_cap,
+                          cooldown_days=cooldown_days)
     opener = shutil.which("termux-open-url") or shutil.which("xdg-open")
     confirmed = 0
     for row in rows:
-        if count >= daily_cap:
-            print("Daily manual-send cap ({}) reached.".format(daily_cap))
-            break
-        key = str(row.get("key", ""))
-        if not row.get("wa_link") or not key:
-            continue
-        last = float(sent.get(key, 0))
-        if last and time.time() - last < cooldown_days * 86400:
-            print("Skipping {}: per-lead cooldown is active.".format(row.get("name", key)))
+        if not row.get("wa_link") or not guard.is_allowed(row):
             continue
         link = str(row["wa_link"])
-        print("\n{} — score {}\n{}".format(row.get("name", ""), row.get("score", ""), row.get("message", "")))
+        key = str(row.get("key", ""))
+        print("\\n{} — score {}\\n{}".format(
+            row.get("name", ""), row.get("score", ""), row.get("message", "")))
         if opener:
             subprocess.run([opener, link], check=False)
         else:
@@ -198,10 +189,6 @@ def walk_pitches(rows: Iterable[Mapping[str, object]], state_path: str = "outrea
             break
         if choice == "s":
             continue
-        sent[key] = time.time()
-        count += 1
-        daily[today] = count
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        guard.record_sent(row)
         confirmed += 1
     return confirmed

@@ -95,11 +95,13 @@ def run_pipeline(
                                 country_code=country_code, min_score=min_demo_score)
     pitches = prepare_pitches(audited, sender, brand, language, country_code,
                               demo_base=demo_base, min_score=min_pitch_score,
-                              suppressed=suppressed)
+                              suppressed=suppressed, state_path=state_path,
+                              daily_cap=daily_cap, cooldown_days=cooldown_days)
     pitch_count = write_pitches(str(target / "pitches.csv"), pitches)
     confirmed = 0
     if walk:
-        confirmed = walk_pitches(pitches, state_path, daily_cap, cooldown_days)
+        confirmed = walk_pitches(pitches, state_path, daily_cap, cooldown_days,
+                                 suppressed=suppressed)
     return {
         "discovered": len(discovered),
         "suppressed": len(discovered) - len(leads),

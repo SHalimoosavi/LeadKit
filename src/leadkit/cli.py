@@ -16,7 +16,8 @@ from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
 from .suppression import filter_suppressed, load_suppression, update_suppression
 from .pipeline import run_pipeline
-from .auto_engine import LeadStore, export_dashboard, run_auto
+from .auto_engine import LeadStore, run_auto
+from .outreach_guard import export_dashboard_guarded
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -308,7 +309,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "export":
             auto_config = settings.get("auto", {})
             database = args.db or auto_config.get("database_path", "~/.leadkit/leads.sqlite3")
-            count = export_dashboard(str(database), args.dashboard, args.limit)
+            outreach_config = settings.get("outreach", {})
+            count = export_dashboard_guarded(
+                str(database), args.dashboard, args.limit,
+                state_path=str(outreach_config.get("state_path", "outreach-state.json")),
+                daily_cap=int(outreach_config.get("daily_cap", 30)),
+                cooldown_days=int(outreach_config.get("cooldown_days", 30)))
             print("Exported {} unsuppressed leads -> {}".format(count, args.dashboard))
             return 0
         if args.command == "audit":
@@ -350,8 +356,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads considered; no drafts or links written.".format(len(rows)))
                 return 0
-            pitches = prepare_pitches(rows, args.sender, args.brand, language, country_code,
-                                      demo_base, min_score, load_suppression())
+            pitches = prepare_pitches(
+                rows, args.sender, args.brand, language, country_code,
+                demo_base, min_score, load_suppression(), str(state_path),
+                daily_cap, cooldown)
             count = write_pitches(pitch_out, pitches)
             print("Prepared {} outreach drafts -> {}".format(count, pitch_out))
             if args.walk:

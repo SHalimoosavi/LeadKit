@@ -1,4 +1,6 @@
 import json
+from datetime import date
+from time import time
 
 from leadkit.outreach import OPTOUT, build_message, prepare_pitches, walk_pitches
 from leadkit.suppression import canonical, filter_suppressed, load_suppression, update_suppression
@@ -24,6 +26,30 @@ def test_pitch_suppression_and_wa_link():
     assert pitches[0]["wa_link"].startswith("https://wa.me/910000000001?")
     suppressed = prepare_pitches([lead], "Ali", "Studio", suppressed={"+91 00000 00001"})
     assert suppressed == []
+
+
+def test_pitch_generation_never_links_suppressed_or_over_cap_leads(tmp_path):
+    first = sample_lead()
+    second = dict(sample_lead(), name="Second Dental", phone="+91 00000 00002")
+    state_path = tmp_path / "state.json"
+    state_path.write_text(json.dumps({
+        "sent": {"910000000002": time()},
+        "daily": {date.today().isoformat(): 0},
+    }), encoding="utf-8")
+    rows = prepare_pitches([first, second], "Ali", "Studio",
+                           state_path=str(state_path), daily_cap=1)
+    assert [row["name"] for row in rows] == ["Example Dental"]
+    assert rows[0]["wa_link"].startswith("https://wa.me/")
+    blocked = prepare_pitches(
+        [first], "Ali", "Studio", suppressed={"+91 00000 00001"},
+        state_path=str(state_path), daily_cap=1)
+    assert blocked == []
+    state_path.write_text(json.dumps({
+        "sent": {}, "daily": {date.today().isoformat(): 1},
+    }), encoding="utf-8")
+    over_cap = prepare_pitches([first], "Ali", "Studio",
+                               state_path=str(state_path), daily_cap=1)
+    assert over_cap == []
 
 
 def test_suppression_normalizes_phone_and_filters(tmp_path):
