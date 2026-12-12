@@ -128,7 +128,7 @@ class OSMDiscovery:
             raise ValueError("Unsupported category {!r}; choose from {}".format(
                 category, ", ".join(sorted(CATEGORY_TAGS))))
         radius = int(radius_km * 1000)
-        selectors = []
+        selectors: List[str] = []
         for tag, value in CATEGORY_TAGS[key]:
             selectors.extend((
                 'node(around:{},{},{})["{}"="{}"]["name"][!"website"][!"contact:website"];'.format(
