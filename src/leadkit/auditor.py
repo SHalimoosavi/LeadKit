@@ -78,7 +78,7 @@ def _is_public_address(ip: Any) -> bool:
 def _resolve_addresses(host: str, port: int, resolver: Any,
                        allow_local: bool = False) -> List[str]:
     try:
-        records = resolver(host, port, type=socket.SOCK_STREAM)
+        records = resolver(host, port)
     except OSError as exc:
         raise AuditError("DNS lookup failed for {}: {}".format(host, exc)) from exc
     if not records:
@@ -320,6 +320,8 @@ class SafeAuditor:
             if response_data is None:
                 raise AuditError("Request failed for {}: {}".format(current_url, last_error))
             status, headers, raw, location = response_data
+            if len(raw) > self.max_bytes:
+                raise AuditError("Response exceeds the {} byte limit".format(self.max_bytes))
             if location and status in (301, 302, 303, 307, 308):
                 if hop >= MAX_REDIRECTS:
                     raise AuditError("Redirect limit exceeded")
