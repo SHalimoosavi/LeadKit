@@ -187,8 +187,8 @@ class OSMDiscovery:
                 continue
             address = self._address(tags, city)
             normalized_name = unicodedata.normalize("NFKC", tags["name"]).casefold()
-            normalized_name = " ".join(re.sub(r"[^\\w]+", " ", normalized_name).split())
-            phone = re.sub(r"\\D", "", tags.get("phone", tags.get("contact:phone", "")))
+            normalized_name = " ".join(re.sub(r"[^\w]+", " ", normalized_name).split())
+            phone = re.sub(r"\D", "", tags.get("phone", tags.get("contact:phone", "")))
             normalized_address = unicodedata.normalize("NFKC", address).casefold()
             normalized_address = " ".join(re.sub(r"[^\\w]+", " ", normalized_address).split())
             if normalized_address:
