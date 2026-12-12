@@ -23,3 +23,14 @@ def test_fallback_config_and_override():
     assert parsed["audit"]["enabled"] is True
     merged = merge_config(parsed, {"audit": {"timeout_seconds": 20}})
     assert merged["audit"]["timeout_seconds"] == 20
+
+
+def test_fallback_config_keeps_hash_inside_quoted_strings():
+    parsed = _fallback_toml(
+        '[app]\nlabel = "clinic #2" # this is a comment\n'
+        "note = 'owner #1' # another comment\n"
+        'escaped = "a quote: \\" and hash #3"\n'
+    )
+    assert parsed["app"]["label"] == "clinic #2"
+    assert parsed["app"]["note"] == "owner #1"
+    assert parsed["app"]["escaped"] == 'a quote: " and hash #3'
