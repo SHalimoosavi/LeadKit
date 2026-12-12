@@ -18,7 +18,7 @@ Run a dry run first, then the first collection:
 ```sh
 leadkit auto --dry-run
 leadkit auto
-leadkit stats
+leadkit stats --db "$HOME/.leadkit/leads.sqlite3"
 leadkit export --dashboard "$HOME/leadkit-dashboard.json"
 ```
 
