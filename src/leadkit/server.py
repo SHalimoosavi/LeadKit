@@ -253,9 +253,11 @@ class _Handler(BaseHTTPRequestHandler):
                     general = self.server.config.get("general", {})
                     pitch_lead = dict(lead)
                     pitch_lead["status"] = "no_website" if not str(lead.get("website", "")).strip() else "live"
+                    if language not in ("en", "hinglish", "hi", "te"):
+                        raise ValueError("Language must be en, hinglish, hi or te")
                     drafts = prepare_pitches(
-                        [pitch_lead], sender, brand,
-                        str(general.get("country_code", "91")), min_score=0,
+                        [pitch_lead], sender, brand, language=language,
+                        country_code=str(general.get("country_code", "91")), min_score=0,
                         suppressed=load_suppression(), **settings)
                     self._send_json(200, {"draft": drafts[0] if drafts else None,
                                           "blocked": not bool(drafts)})
