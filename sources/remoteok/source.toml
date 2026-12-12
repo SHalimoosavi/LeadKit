@@ -1,0 +1,7 @@
+name = "Remote OK public jobs feed"
+kind = "demand"
+terms_url = "https://remoteok.com/faq"
+rate_limit = "Conservative 0.5 requests/second"
+auth_required = false
+enabled_by_default = true
+legal_status = "public_feed_allowed_with_attribution_and_original_job_links"
