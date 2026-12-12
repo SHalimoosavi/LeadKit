@@ -17,7 +17,7 @@ def test_load_rows_json_and_reject_non_array(tmp_path):
 
 def test_write_audit_csv_formula_safe(tmp_path):
     _write_audit(str(tmp_path / "audit"), [
-        {"name": "=2+2", "phone": "+919999999999", "issues": ["no_https", "no_h1"]}
+        {"name": "=2+2", "phone": "+91 00000 00003", "issues": ["no_https", "no_h1"]}
     ])
     with (tmp_path / "audit.csv").open(newline="", encoding="utf-8") as stream:
         row = next(csv.DictReader(stream))
@@ -36,10 +36,10 @@ def test_discover_dry_run_avoids_network(tmp_path, monkeypatch, capsys):
 def test_stats_excludes_suppressed_rows(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "suppression.txt").write_text("919876543210\n", encoding="utf-8")
+    (tmp_path / "data" / "suppression.txt").write_text("+91 00000 00001\n", encoding="utf-8")
     (tmp_path / "audit.json").write_text(json.dumps([
-        {"name": "Blocked", "phone": "+91 9876543210", "status": "no_website"},
-        {"name": "Allowed", "phone": "9876543211", "status": "live"},
+        {"name": "Blocked", "phone": "+91 00000 00001", "status": "no_website"},
+        {"name": "Allowed", "phone": "+91 00000 00002", "status": "live"},
     ]), encoding="utf-8")
     assert main(["stats", "audit.json"]) == 0
     output = capsys.readouterr().out
