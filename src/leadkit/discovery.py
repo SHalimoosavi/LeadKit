@@ -37,9 +37,9 @@ class DiscoveryError(RuntimeError):
     """Raised when a discovery provider cannot return usable results."""
 
 
-def _request(url: str, data: Optional[bytes], timeout: int) -> bytes:
+def _request(url: str, data: Optional[bytes], timeout: int, user_agent: str = USER_AGENT) -> bytes:
     request = urllib.request.Request(url, data=data, headers={
-        "User-Agent": USER_AGENT,
+        "User-Agent": user_agent,
         "Accept": "application/json",
         "Content-Type": "application/x-www-form-urlencoded" if data else "application/json",
     })
@@ -80,13 +80,18 @@ class OSMDiscovery:
         self.requester = requester
         self.sleeper = sleeper
 
+    def _fetch(self, url: str, data: Optional[bytes], timeout: int) -> bytes:
+        if self.requester is _request:
+            return _request(url, data, timeout, self.user_agent)
+        return self.requester(url, data, timeout)
+
     def geocode(self, city: str) -> Tuple[float, float, str]:
         if not city.strip():
             raise ValueError("City must not be empty")
         _rate_limit_nominatim()
         query = urllib.parse.urlencode({"q": city, "format": "jsonv2", "limit": 1})
         try:
-            raw = self.requester(NOMINATIM_URL + "?" + query, None, 20)
+            raw = self._fetch(NOMINATIM_URL + "?" + query, None, 20)
             results = json.loads(raw.decode("utf-8"))
             if not results:
                 raise DiscoveryError("Nominatim found no location for {!r}".format(city))
@@ -123,7 +128,7 @@ class OSMDiscovery:
         for mirror in self.mirrors:
             for attempt in range(3):
                 try:
-                    raw = self.requester(mirror, body, 60)
+                    raw = self._fetch(mirror, body, 60)
                     payload = json.loads(raw.decode("utf-8"))
                     if not isinstance(payload, dict) or not isinstance(payload.get("elements"), list):
                         raise DiscoveryError("Overpass returned an unexpected response")
