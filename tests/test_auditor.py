@@ -24,7 +24,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
             body = b"blocked"
             self.send_response(200)
         elif self.path == "/contact":
-            body = b'<a href="mailto:hello@example.test">Email</a>'
+            body = b'<a href="mailto:hello@example.invalid">Email</a>'
             self.send_response(200)
         else:
             body = (
@@ -36,7 +36,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 b'<link rel="alternate" hreflang="en" href="/">'
                 b'</head><body><h1>Dental care</h1>'
                 b'<a href="/contact">Contact</a>'
-                b'<a href="mailto:team@example.test">Email</a>'
+                b'<a href="mailto:team@example.invalid">Email</a>'
                 b'<a href="https://instagram.com/example">Instagram</a>'
                 b'<a href="tel:123">Call</a>'
                 b'<a href="https://wa.me/123">WhatsApp</a>'
@@ -116,7 +116,7 @@ def test_audit_lead_scores_missing_website_without_network():
 def test_email_discovery_is_same_domain_and_mailto_only():
     from leadkit.auditor import _mailto_emails
     page = PageParser()
-    page.feed('<a href="mailto:one@example.test">One</a>'
-              '<a href="mailto:other@outside.test">Other</a>'
+    page.feed('<a href="mailto:one@example.invalid">One</a>'
+              '<a href="mailto:other@outside.invalid">Other</a>'
               '<a href="https://example.test/contact">Contact</a>')
-    assert _mailto_emails(page, "https://example.test/") == ["one@example.test"]
+    assert _mailto_emails(page, "https://example.test/") == ["one@example.invalid"]
