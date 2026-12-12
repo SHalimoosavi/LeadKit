@@ -47,3 +47,7 @@
 - Add opt-in data.gov.in and Geoapify adapters; register source terms, quotas, authentication and eligibility in `sources/*/source.toml` and `docs/SOURCES.md`.
 - Disable Reddit pending explicit commercial API approval; exclude Google Places and HERE from automatic persistent lead storage; keep Foursquare disabled pending terms review.
 - Add `leadkit export --dashboard`, TOML watchlists, Python 3.9 array parsing and Termux/private-repository scheduling guidance.
+
+- Package source eligibility manifests with the CLI and validate disabled/prohibited sources before auto collection.
+- Add verbose per-source progress and continue the watchlist when one upstream source fails.
+- Add a CI privacy guard for tracked lead exports and local database files.
