@@ -1,7 +1,9 @@
 """Free OpenStreetMap discovery via Nominatim and Overpass."""
 from __future__ import annotations
 import json
+import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -183,7 +185,17 @@ class OSMDiscovery:
             elat, elon = center.get("lat"), center.get("lon")
             if elat is None or elon is None:
                 continue
-            key = (tags["name"].casefold(), tags.get("phone", tags.get("contact:phone", "")))
+            address = self._address(tags, city)
+            normalized_name = unicodedata.normalize("NFKC", tags["name"]).casefold()
+            normalized_name = " ".join(re.sub(r"[^\\w]+", " ", normalized_name).split())
+            phone = re.sub(r"\\D", "", tags.get("phone", tags.get("contact:phone", "")))
+            normalized_address = unicodedata.normalize("NFKC", address).casefold()
+            normalized_address = " ".join(re.sub(r"[^\\w]+", " ", normalized_address).split())
+            if normalized_address:
+                location_key = ("address", normalized_address)
+            else:
+                location_key = ("coords", round(float(elat), 4), round(float(elon), 4))
+            key = (normalized_name, phone, location_key)
             if key in seen:
                 continue
             seen.add(key)
@@ -192,7 +204,7 @@ class OSMDiscovery:
                 "phone": tags.get("phone", tags.get("contact:phone", "")),
                 "email": tags.get("email", tags.get("contact:email", "")),
                 "city": tags.get("addr:city", city),
-                "address": self._address(tags, city),
+                "address": address,
                 "category": tags.get("amenity", tags.get("shop", tags.get("office",
                             tags.get("leisure", tags.get("craft", category))))),
                 "rating": "", "reviews": "",
