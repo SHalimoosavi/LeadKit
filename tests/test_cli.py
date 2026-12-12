@@ -12,9 +12,9 @@ def test_cli_version(capsys):
 
 def test_suppression_roundtrip(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    assert main(["suppress", "add", "Example@Email.com"]) == 0
+    assert main(["suppress", "add", "Lead@example.invalid"]) == 0
     assert main(["suppress", "list"]) == 0
-    assert "example@email.com" in (tmp_path / "data" / "suppression.txt").read_text()
+    assert "lead@example.invalid" in (tmp_path / "data" / "suppression.txt").read_text()
 
 
 def test_fallback_config_and_override():
