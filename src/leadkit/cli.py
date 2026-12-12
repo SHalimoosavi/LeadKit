@@ -12,6 +12,7 @@ from .config import load_config, merge_config
 from .csvio import read_leads, write_leads
 from .discovery import discover_osm
 from .providers.google_places import discover_google_places
+from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -37,6 +38,11 @@ def _parser() -> argparse.ArgumentParser:
     audit.add_argument("input", nargs="?")
     audit.add_argument("--out", default="audit")
     audit.add_argument("--limit", type=int, default=0)
+    audit.add_argument("--timeout", type=int, default=None)
+    audit.add_argument("--ttl-days", type=int, default=None)
+    audit.add_argument("--cache-path", default=None)
+    audit.add_argument("--allow-local", action="store_true")
+    audit.add_argument("--pagespeed-key", default=None, help="optional PageSpeed API key")
     audit.add_argument("--dry-run", action="store_true")
     demo = sub.add_parser("demo", help="generate a local preview website")
     demo.add_argument("input", nargs="?")
@@ -107,11 +113,66 @@ def _stats(path: str) -> int:
     return 0
 
 
+def _write_audit(prefix: str, rows: List[Dict[str, Any]]) -> None:
+    json_path = Path(prefix + ".json")
+    csv_path = Path(prefix + ".csv")
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+    columns = ("score", "status", "name", "phone", "email", "city", "category",
+               "rating", "reviews", "website", "host", "issues")
+    with csv_path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(columns)
+        for row in rows:
+            values = []
+            for key in columns:
+                value = "|".join(row.get(key, [])) if key == "issues" else str(row.get(key, "") or "")
+                if value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+                    value = "'" + value
+                values.append(value)
+            writer.writerow(values)
+
+
+def _audit_command(args: argparse.Namespace, config: Dict[str, Any]) -> int:
+    if not args.input:
+        raise ValueError("audit requires an input CSV or JSON file")
+    leads = _load_rows(args.input)
+    if args.limit > 0:
+        leads = leads[:args.limit]
+    if args.dry_run:
+        print("Dry run: {} leads queued; no network requests or output files.".format(len(leads)))
+        return 0
+    audit_config = config.get("audit", {})
+    timeout = args.timeout if args.timeout is not None else int(audit_config.get("timeout_seconds", 12))
+    ttl = args.ttl_days if args.ttl_days is not None else int(audit_config.get("cache_ttl_days", 7))
+    cache_path = args.cache_path or audit_config.get("cache_path", "leadkit-cache.sqlite3")
+    weights = audit_config.get("weights", {})
+    auditor = SafeAuditor(timeout=timeout, allow_local=args.allow_local)
+    cache = AuditCache(str(cache_path), ttl_days=ttl)
+    pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
+    results = []
+    for index, lead in enumerate(leads, 1):
+        result = audit_lead(lead, auditor, cache, weights)
+        if pagespeed_key and result.get("status") == "live":
+            try:
+                result.setdefault("details", {})["pagespeed"] = pagespeed_insights(
+                    str(lead.get("website", "")), pagespeed_key)
+            except (OSError, ValueError) as exc:
+                result.setdefault("details", {})["pagespeed_error"] = str(exc)
+        results.append(result)
+        print("Auditing {}/{}: {}".format(index, len(leads), result.get("name", "unnamed")),
+              file=sys.stderr)
+    results.sort(key=lambda item: int(item.get("score", 0)), reverse=True)
+    _write_audit(args.out, results)
+    print("Audited {} leads -> {}.json and {}.csv".format(len(results), args.out, args.out))
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     try:
         config = load_config(args.config)
-        merge_config(config, {k: v for k, v in vars(args).items()
+        settings = merge_config(config, {k: v for k, v in vars(args).items()
                               if k not in ("config", "command") and v is not None})
         marker = Path(".leadkit-notice-shown")
         if not marker.exists():
@@ -121,6 +182,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _suppression(args)
         if args.command == "stats":
             return _stats(args.input)
+        if args.command == "audit":
+            return _audit_command(args, settings)
         if args.command == "discover":
             if args.csv_path:
                 rows = read_leads(args.csv_path)
@@ -141,6 +204,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("{} is being implemented in the next delivery phase.".format(args.command),
               file=sys.stderr)
         return 2
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print("leadkit: {}".format(exc), file=sys.stderr)
         return 1
