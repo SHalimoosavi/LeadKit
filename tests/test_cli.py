@@ -30,3 +30,12 @@ def test_run_dry_run_never_needs_network_or_files(tmp_path, monkeypatch, capsys)
                  "--sender", "Ali", "--brand", "Studio", "--dry-run"]) == 0
     assert "Dry run" in capsys.readouterr().out
     assert not (tmp_path / "leadkit-output").exists()
+
+def test_python_module_entrypoint(monkeypatch):
+    import runpy
+    import sys
+    import pytest
+    monkeypatch.setattr(sys, "argv", ["leadkit", "--version"])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_module("leadkit.__main__", run_name="__main__")
+    assert exc.value.code == 0
