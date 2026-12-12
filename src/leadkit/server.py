@@ -381,7 +381,7 @@ def serve(host: str = "127.0.0.1", port: int = 8765, db_path: Optional[str] = No
           config: Optional[Mapping[str, Any]] = None) -> None:
     server, token = create_server(host, port, db_path, config)
     actual_host, actual_port = server.server_address[:2]
-    display_host = "127.0.0.1" if actual_host in ("0.0.0.0", "") else actual_host
+    display_host = "127.0.0.1" if actual_host in ("0.0.0.0", "") else str(actual_host)
     print("LeadKit dashboard: http://{}:{}/app/".format(display_host, actual_port), flush=True)
     print("Local API token: {}".format(token), flush=True)
     print("Press Ctrl+C to stop the local server.", flush=True)
