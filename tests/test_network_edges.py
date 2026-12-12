@@ -8,10 +8,8 @@ import pytest
 
 from leadkit import auditor
 from leadkit.auditor import (
-    MAX_REDIRECTS,
     AuditError,
     SafeAuditor,
-    TLSVerificationError,
     _PinnedHTTPSConnection,
     _parse_url,
     pagespeed_insights,
