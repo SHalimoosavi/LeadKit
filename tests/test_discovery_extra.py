@@ -6,7 +6,7 @@ import urllib.request
 import pytest
 
 from leadkit import discovery
-from leadkit.discovery import DiscoveryError, OSMDiscovery, _retry_after
+from leadkit.discovery import OSMDiscovery, _retry_after
 
 
 def test_rate_limit_waits_until_one_second(monkeypatch):
