@@ -212,13 +212,16 @@ def is_spa(page: PageParser) -> bool:
 class SafeAuditor:
     def __init__(self, timeout: int = 12, allow_local: bool = False,
                  max_bytes: int = MAX_BYTES, host_interval: float = 1.0,
-                 retries: int = 2, user_agent: str = USER_AGENT) -> None:
+                 retries: int = 2, user_agent: str = USER_AGENT,
+                 resolver: Optional[Any] = None, insecure_probe: bool = False) -> None:
         self.timeout = timeout
         self.allow_local = allow_local
         self.max_bytes = max_bytes
         self.host_interval = host_interval
         self.retries = retries
         self.user_agent = user_agent
+        self.resolver = resolver or socket.getaddrinfo
+        self.insecure_probe = insecure_probe
         self.robots_cache: Dict[str, urllib.robotparser.RobotFileParser] = {}
 
     def _rate_limit(self, host: str) -> None:
@@ -231,46 +234,98 @@ class SafeAuditor:
                 time.sleep(delay)
             _host_last[host] = time.monotonic()
 
-    def _open(self, url: str) -> Tuple[bytes, str, int, float, str]:
-        parsed = validate_url(url, self.allow_local)
-        host = parsed.hostname or ""
-        last_error: Optional[BaseException] = None
-        for attempt in range(self.retries + 1):
-            self._rate_limit(host)
-            redirect = SafeRedirectHandler(self.allow_local, self._rate_limit)
-            opener = urllib.request.build_opener(redirect)
-            request = urllib.request.Request(url, headers={"User-Agent": self.user_agent,
-                                                            "Accept": "text/html,*/*;q=0.5"})
-            started = time.monotonic()
-            try:
-                with opener.open(request, timeout=self.timeout) as response:
-                    final_url = response.geturl()
-                    validate_url(final_url, self.allow_local)
-                    length = response.headers.get("Content-Length")
-                    if length and int(length) > self.max_bytes:
-                        raise AuditError("Response exceeds the {} byte limit".format(self.max_bytes))
-                    raw = response.read(self.max_bytes + 1)
-                    if len(raw) > self.max_bytes:
-                        raise AuditError("Response exceeds the {} byte limit".format(self.max_bytes))
-                    charset = response.headers.get_content_charset() or "utf-8"
-                    html = raw.decode(charset, "replace")
-                    return raw, html, response.status, time.monotonic() - started, final_url
-            except urllib.error.HTTPError as exc:
-                last_error = exc
-                if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
-                    raise
+    def _resolve_address(self, host: str, port: int) -> str:
+        # Resolve once per hop, validate every answer, then dial only this pinned IP.
+        return _resolve_addresses(host, port, self.resolver, self.allow_local)[0]
+
+    def _request_once(self, parsed: urllib.parse.ParseResult, connect_ip: str,
+                      insecure: bool = False) -> Tuple[int, Any, bytes, Optional[str]]:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if parsed.scheme == "https":
+            context = ssl._create_unverified_context() if insecure else ssl.create_default_context()
+            connection: Any = _PinnedHTTPSConnection(
+                parsed.hostname or "", port, connect_ip, self.timeout, context)
+        else:
+            connection = _PinnedHTTPConnection(
+                parsed.hostname or "", port, connect_ip, self.timeout)
+        target = parsed.path or "/"
+        if parsed.query:
+            target += "?" + parsed.query
+        # No cookies, Authorization headers, or user-supplied credentials are ever sent.
+        headers = {
+            "User-Agent": self.user_agent,
+            "Accept": "text/html,*/*;q=0.5",
+            "Host": parsed.netloc,
+        }
+        try:
+            connection.request("GET", target, headers=headers)
+            response = connection.getresponse()
+            status = int(response.status)
+            location = response.getheader("Location")
+            if status in (301, 302, 303, 307, 308) and location:
+                return status, response.headers, b"", location
+            length = response.getheader("Content-Length")
+            if length and int(length) > self.max_bytes:
+                raise AuditError("Response exceeds the {} byte limit".format(self.max_bytes))
+            raw = response.read(self.max_bytes + 1)
+            if len(raw) > self.max_bytes:
+                raise AuditError("Response exceeds the {} byte limit".format(self.max_bytes))
+            return status, response.headers, raw, None
+        finally:
+            connection.close()
+
+    def _open(self, url: str) -> Tuple[bytes, str, int, float, str, bool]:
+        started = time.monotonic()
+        current_url = url
+        insecure_used = False
+        for hop in range(MAX_REDIRECTS + 1):
+            parsed = _parse_url(current_url)
+            host = parsed.hostname or ""
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            connect_ip = self._resolve_address(host, port)
+            last_error: Optional[BaseException] = None
+            response_data: Optional[Tuple[int, Any, bytes, Optional[str]]] = None
+            for attempt in range(self.retries + 1):
+                self._rate_limit(host)
                 try:
-                    delay = min(30.0, float(exc.headers.get("Retry-After", 2 ** attempt)))
-                except (TypeError, ValueError):
-                    delay = float(2 ** attempt)
-                time.sleep(max(1.0, delay))
-            except (OSError, ValueError) as exc:
-                last_error = exc
-                if attempt < self.retries:
+                    response_data = self._request_once(parsed, connect_ip)
+                except ssl.SSLCertVerificationError as exc:
+                    if not self.insecure_probe or parsed.scheme != "https":
+                        raise TLSVerificationError(
+                            "TLS certificate verification failed for {}: {}".format(current_url, exc)
+                        ) from exc
+                    # Explicit opt-in: read-only GET, pinned IP, hostname SNI/Host, no credentials.
+                    insecure_used = True
+                    response_data = self._request_once(parsed, connect_ip, insecure=True)
+                except (OSError, http.client.HTTPException, ValueError) as exc:
+                    last_error = exc
+                    if attempt >= self.retries:
+                        raise AuditError("Request failed for {}: {}".format(current_url, exc)) from exc
                     time.sleep(2 ** attempt)
-            except AuditError:
-                raise
-        raise AuditError("Request failed for {}: {}".format(url, last_error)) from last_error
+                    continue
+                status, headers, raw, location = response_data
+                if status in (429, 500, 502, 503, 504) and attempt < self.retries:
+                    try:
+                        delay = min(30.0, float(headers.get("Retry-After", 2 ** attempt)))
+                    except (TypeError, ValueError):
+                        delay = float(2 ** attempt)
+                    time.sleep(max(1.0, delay))
+                    continue
+                break
+            if response_data is None:
+                raise AuditError("Request failed for {}: {}".format(current_url, last_error))
+            status, headers, raw, location = response_data
+            if location and status in (301, 302, 303, 307, 308):
+                if hop >= MAX_REDIRECTS:
+                    raise AuditError("Redirect limit exceeded")
+                current_url = urllib.parse.urljoin(current_url, location)
+                continue
+            charset = "utf-8"
+            if hasattr(headers, "get_content_charset"):
+                charset = headers.get_content_charset() or "utf-8"
+            html = raw.decode(charset, "replace")
+            return raw, html, status, time.monotonic() - started, current_url, insecure_used
+        raise AuditError("Redirect limit exceeded")
 
     def _robots_allowed(self, url: str) -> bool:
         parsed = urllib.parse.urlparse(url)
