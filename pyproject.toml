@@ -41,10 +41,6 @@ warn_unused_configs = true
 check_untyped_defs = true
 no_implicit_optional = true
 
-[tool.ruff.lint.per-file-ignores]
-"audit.py" = ["E741"]
-"demo.py" = ["E741"]
-"pitch.py" = ["E741"]
 
 [tool.setuptools.package-data]
 "leadkit.templates" = ["*.txt"]

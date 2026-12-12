@@ -16,6 +16,7 @@ from .auditor import AuditCache, SafeAuditor, audit_lead, pagespeed_insights
 from .demos import generate_demos
 from .outreach import prepare_pitches, write_pitches, walk_pitches
 from .suppression import filter_suppressed, load_suppression, update_suppression
+from .pipeline import run_pipeline
 
 NOTICE = ("Compliance reminder: use public business information responsibly. Consider the India "
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
@@ -26,17 +27,17 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="leadkit", description="Free, local-first lead toolkit.")
     parser.add_argument("--version", action="version", version="leadkit {}".format(__version__))
     parser.add_argument("--config", default="leadkit.toml")
-    parser.add_argument("--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
     discover = sub.add_parser("discover", help="discover businesses without a listed website")
     discover.add_argument("--city")
     discover.add_argument("--category")
-    discover.add_argument("--radius", type=float, default=15)
+    discover.add_argument("--radius", type=float, default=None)
     discover.add_argument("--csv", dest="csv_path")
-    discover.add_argument("--provider", choices=("osm", "google-places"), default="osm")
+    discover.add_argument("--provider", choices=("osm", "google-places"), default=None)
     discover.add_argument("--api-key", default=None, help="Google Places API key; optional provider only")
     discover.add_argument("--out", default="leads.csv")
     discover.add_argument("--dry-run", action="store_true")
+    discover.add_argument("--verbose", action="store_true")
     audit = sub.add_parser("audit", help="audit imported or discovered leads")
     audit.add_argument("input", nargs="?")
     audit.add_argument("--out", default="audit")
@@ -47,38 +48,61 @@ def _parser() -> argparse.ArgumentParser:
     audit.add_argument("--allow-local", action="store_true")
     audit.add_argument("--pagespeed-key", default=None, help="optional PageSpeed API key")
     audit.add_argument("--dry-run", action="store_true")
+    audit.add_argument("--verbose", action="store_true")
     demo = sub.add_parser("demo", help="generate a local preview website")
     demo.add_argument("input", nargs="?")
-    demo.add_argument("--brand", default="LeadKit")
-    demo.add_argument("--theme", choices=("clinic", "restaurant", "salon", "gym", "coaching", "generic"), default="generic")
-    demo.add_argument("--out", default="demos")
-    demo.add_argument("--cc", default="91")
-    demo.add_argument("--min-score", type=int, default=80)
+    demo.add_argument("--brand", default=None)
+    demo.add_argument("--theme", choices=("clinic", "restaurant", "salon", "gym", "coaching", "generic"), default=None)
+    demo.add_argument("--out", default=None)
+    demo.add_argument("--cc", default=None)
+    demo.add_argument("--min-score", type=int, default=None)
     demo.add_argument("--dry-run", action="store_true")
+    demo.add_argument("--verbose", action="store_true")
     pitch = sub.add_parser("pitch", help="prepare opt-out-aware outreach drafts")
     pitch.add_argument("input", nargs="?")
     pitch.add_argument("--sender", default="")
     pitch.add_argument("--brand", default="")
-    pitch.add_argument("--language", choices=("en", "hinglish", "hi", "te"), default="en")
+    pitch.add_argument("--language", choices=("en", "hinglish", "hi", "te"), default=None)
     pitch.add_argument("--walk", action="store_true")
-    pitch.add_argument("--cc", default="91")
-    pitch.add_argument("--min-score", type=int, default=40)
-    pitch.add_argument("--demo-base", default="")
+    pitch.add_argument("--cc", default=None)
+    pitch.add_argument("--min-score", type=int, default=None)
+    pitch.add_argument("--demo-base", default=None)
     pitch.add_argument("--daily-cap", type=int, default=None)
     pitch.add_argument("--cooldown-days", type=int, default=None)
     pitch.add_argument("--state-path", default=None)
-    pitch.add_argument("--out", default="pitches.csv")
+    pitch.add_argument("--out", default=None)
     pitch.add_argument("--dry-run", action="store_true")
+    pitch.add_argument("--verbose", action="store_true")
     run = sub.add_parser("run", help="run the complete lead pipeline")
     run.add_argument("--city")
     run.add_argument("--category")
-    run.add_argument("--radius", type=float, default=15)
+    run.add_argument("--radius", type=float, default=None)
+    run.add_argument("--provider", choices=("osm", "google-places"), default=None)
+    run.add_argument("--api-key", default=None)
+    run.add_argument("--sender", default="")
+    run.add_argument("--brand", default="")
+    run.add_argument("--theme", choices=("clinic", "restaurant", "salon", "gym", "coaching", "generic"), default=None)
+    run.add_argument("--language", choices=("en", "hinglish", "hi", "te"), default=None)
+    run.add_argument("--out-dir", default=None)
+    run.add_argument("--cc", default=None)
+    run.add_argument("--min-demo-score", type=int, default=None)
+    run.add_argument("--min-pitch-score", type=int, default=None)
+    run.add_argument("--allow-local", action="store_true")
+    run.add_argument("--pagespeed-key", default=None)
+    run.add_argument("--daily-cap", type=int, default=None)
+    run.add_argument("--cooldown-days", type=int, default=None)
+    run.add_argument("--state-path", default=None)
+    run.add_argument("--demo-base", default=None)
+    run.add_argument("--walk", action="store_true")
     run.add_argument("--dry-run", action="store_true")
+    run.add_argument("--verbose", action="store_true")
     suppress = sub.add_parser("suppress", help="manage the local do-not-contact list")
     suppress.add_argument("action", choices=("add", "remove", "list"))
     suppress.add_argument("value", nargs="?")
+    suppress.add_argument("--verbose", action="store_true")
     stats = sub.add_parser("stats", help="summarise local lead data")
     stats.add_argument("input", nargs="?", default="audit.json")
+    stats.add_argument("--verbose", action="store_true")
     return parser
 
 
@@ -194,8 +218,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads considered; no pages written.".format(len(rows)))
                 return 0
-            count = generate_demos(rows, args.brand, args.theme, args.out, args.cc, args.min_score)
-            print("Generated {} local demo pages -> {}/".format(count, args.out))
+            demo_config = settings.get("demo", {})
+            general_config = settings.get("general", {})
+            demo_brand = args.brand or demo_config.get("brand", "LeadKit")
+            demo_theme = args.theme or demo_config.get("theme", "generic")
+            demo_out = args.out or demo_config.get("output_dir", "demos")
+            country_code = args.cc or str(general_config.get("country_code", "91"))
+            min_score = args.min_score if args.min_score is not None else int(demo_config.get("min_score", 80))
+            count = generate_demos(rows, demo_brand, demo_theme, demo_out, country_code, min_score)
+            print("Generated {} local demo pages -> {}/".format(count, demo_out))
             return 0
         if args.command == "pitch":
             if not args.input:
@@ -204,31 +235,85 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise ValueError("pitch requires --sender and --brand")
             rows = filter_suppressed(_load_rows(args.input), load_suppression())
             outreach_config = settings.get("outreach", {})
+            pitch_config = settings.get("pitch", {})
+            general_config = settings.get("general", {})
             daily_cap = args.daily_cap if args.daily_cap is not None else int(outreach_config.get("daily_cap", 30))
             cooldown = args.cooldown_days if args.cooldown_days is not None else int(outreach_config.get("cooldown_days", 30))
             state_path = args.state_path or outreach_config.get("state_path", "outreach-state.json")
+            language = args.language or pitch_config.get("language", "en")
+            country_code = args.cc or str(general_config.get("country_code", "91"))
+            min_score = args.min_score if args.min_score is not None else int(pitch_config.get("min_score", 40))
+            demo_base = args.demo_base or pitch_config.get("demo_base", "")
+            pitch_out = args.out or pitch_config.get("output", "pitches.csv")
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads considered; no drafts or links written.".format(len(rows)))
                 return 0
-            pitches = prepare_pitches(rows, args.sender, args.brand, args.language, args.cc,
-                                      args.demo_base, args.min_score, load_suppression())
-            count = write_pitches(args.out, pitches)
-            print("Prepared {} outreach drafts -> {}".format(count, args.out))
+            pitches = prepare_pitches(rows, args.sender, args.brand, language, country_code,
+                                      demo_base, min_score, load_suppression())
+            count = write_pitches(pitch_out, pitches)
+            print("Prepared {} outreach drafts -> {}".format(count, pitch_out))
             if args.walk:
                 confirmed = walk_pitches(pitches, str(state_path), daily_cap, cooldown)
                 print("Manually confirmed sends: {}".format(confirmed))
             return 0
+        if args.command == "run":
+            if not args.city or not args.category:
+                raise ValueError("run requires --city and --category")
+            if not args.sender.strip() or not args.brand.strip():
+                raise ValueError("run requires --sender and --brand")
+            if args.dry_run:
+                print("Dry run: would discover {} leads in {} and run audit, demo and pitch stages; no network or files.".format(args.category, args.city))
+                return 0
+            discovery_config = settings.get("discovery", {})
+            audit_config = settings.get("audit", {})
+            outreach_config = settings.get("outreach", {})
+            demo_config = settings.get("demo", {})
+            pitch_config = settings.get("pitch", {})
+            general_config = settings.get("general", {})
+            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
+            provider = args.provider or discovery_config.get("provider", "osm")
+            api_key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
+            pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
+            summary = run_pipeline(
+                city=args.city, category=args.category, radius_km=radius,
+                provider=provider, api_key=api_key,
+                country_code=args.cc or str(general_config.get("country_code", "91")),
+                sender=args.sender, brand=args.brand,
+                theme=args.theme or demo_config.get("theme", "generic"),
+                language=args.language or pitch_config.get("language", "en"),
+                output_dir=args.out_dir or general_config.get("output_dir", "leadkit-output"),
+                min_demo_score=args.min_demo_score if args.min_demo_score is not None else int(demo_config.get("min_score", 80)),
+                min_pitch_score=args.min_pitch_score if args.min_pitch_score is not None else int(pitch_config.get("min_score", 40)),
+                timeout=int(audit_config.get("timeout_seconds", 12)),
+                cache_ttl_days=int(audit_config.get("cache_ttl_days", 7)),
+                allow_local=args.allow_local, weights=audit_config.get("weights", {}),
+                daily_cap=args.daily_cap if args.daily_cap is not None else int(outreach_config.get("daily_cap", 30)),
+                cooldown_days=args.cooldown_days if args.cooldown_days is not None else int(outreach_config.get("cooldown_days", 30)),
+                state_path=args.state_path or outreach_config.get("state_path", "outreach-state.json"),
+                demo_base=args.demo_base or pitch_config.get("demo_base", ""),
+                pagespeed_key=pagespeed_key, walk=args.walk)
+            print("Pipeline complete: {}".format(", ".join("{}={}".format(k, v) for k, v in summary.items())))
+            return 0
         if args.command == "discover":
+            discovery_config = settings.get("discovery", {})
+            radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
+            provider = args.provider or discovery_config.get("provider", "osm")
+            if args.dry_run and not args.csv_path:
+                if not args.city or not args.category:
+                    raise ValueError("discover requires --city and --category (or --csv)")
+                print("Dry run: would discover {} in {} within {} km; no network or files.".format(
+                    args.category, args.city, radius))
+                return 0
             if args.csv_path:
                 rows = read_leads(args.csv_path)
             else:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
-                if args.provider == "osm":
-                    rows = discover_osm(args.city, args.category, args.radius)
+                if provider == "osm":
+                    rows = discover_osm(args.city, args.category, radius)
                 else:
                     key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
-                    rows = discover_google_places(args.city, args.category, args.radius, key)
+                    rows = discover_google_places(args.city, args.category, radius, key)
             rows = filter_suppressed(rows, load_suppression())
             if args.dry_run:
                 print("Dry run: {} unsuppressed leads found; no output written.".format(len(rows)))
@@ -241,4 +326,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print("leadkit: {}".format(exc), file=sys.stderr)
+        if getattr(args, "verbose", False):
+            import traceback
+            traceback.print_exc()
         return 1
