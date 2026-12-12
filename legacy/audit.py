@@ -114,15 +114,11 @@ def _is_ssl_err(e):
 
 
 def fetch(site, timeout):
+    """Fetch with normal TLS verification; never retry with CERT_NONE."""
     rest = re.sub(r"^https?://", "", site, flags=re.I)
-    err, ssl_err = "", False
-    for scheme, verify in (("https://", True), ("https://", False), ("http://", True)):
-        if not verify and not ssl_err:
-            continue  # only retry unverified when the failure was a cert problem
+    err = ""
+    for scheme in ("https://", "http://"):
         ctx = ssl.create_default_context()
-        if not verify:
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
         try:
             t = time.time()
             req = urllib.request.Request(scheme + rest, headers={"User-Agent": UA})
@@ -131,11 +127,11 @@ def fetch(site, timeout):
                 cs = r.headers.get_content_charset() or "utf-8"
                 return {"ok": True, "final": r.geturl(), "secs": round(time.time() - t, 2),
                         "html": raw.decode(cs, "ignore"), "bytes": len(raw),
-                        "ssl_bad": scheme == "https://" and not verify}
+                        "ssl_bad": False}
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"[:120]
-            if scheme == "https://" and verify:
-                ssl_err = _is_ssl_err(e)
+            if scheme == "https://" and _is_ssl_err(e):
+                return {"ok": False, "err": err, "ssl_error": True}
     return {"ok": False, "err": err}
 
 
