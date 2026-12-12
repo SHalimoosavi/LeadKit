@@ -34,7 +34,7 @@ def test_safe_auditor_open_reads_bounded_response(monkeypatch):
     ])
     monkeypatch.setattr(urllib.request, "build_opener", lambda handler: type(
         "Opener", (), {"open": lambda self, request, timeout: FakeResponse()})())
-    result = SafeAuditor(host_interval=0). _open("https://example.test/")
+    result = SafeAuditor(host_interval=0)._open("https://example.test/")
     assert result[0] == b"test"
     assert result[2] == 200
     assert result[4] == "https://example.test/final"
