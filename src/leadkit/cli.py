@@ -84,7 +84,6 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--category")
     discover.add_argument("--radius", type=float, default=None)
     discover.add_argument("--limit", type=int, default=None)
-    discover.add_argument("--limit", type=int, default=None)
     discover.add_argument("--csv", dest="csv_path")
     discover.add_argument("--provider", choices=("osm", "google-places", "foursquare", "here"),
                           default=None, help=argparse.SUPPRESS)

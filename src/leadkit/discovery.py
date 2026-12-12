@@ -347,6 +347,33 @@ class OSMDiscovery:
         return leads
 
 
+def doctor_network_checks(mirrors: Sequence[str] = OVERPASS_MIRRORS) -> List[Tuple[str, Optional[int], float, str]]:
+    """Perform small real reachability checks without parsing or storing lead data."""
+    checks: List[Tuple[str, Optional[int], float, str]] = []
+    _rate_limit_nominatim()
+    targets = [(NOMINATIM_URL + "?" + urllib.parse.urlencode(
+        {"q": "Hyderabad", "format": "jsonv2", "limit": 1}), None)]
+    query = "[out:json][timeout:5];node(0,0,0,0);out;"
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    targets.extend((mirror, body) for mirror in mirrors)
+    for url, data in targets:
+        started = time.monotonic()
+        status: Optional[int] = None
+        message = "reachable"
+        try:
+            raw = _request(url, data, 12, USER_AGENT)
+            status = 200
+            if not raw.strip():
+                message = "HTTP 200, empty response"
+        except DiscoveryError as exc:
+            status = exc.status
+            message = str(exc)
+        except OSError as exc:
+            message = str(exc)
+        checks.append((url, status, (time.monotonic() - started) * 1000.0, message))
+    return checks
+
+
 def discover_osm(city: str, category: str, radius_km: float = 8.0,
                  limit: int = 300, mirrors: Sequence[str] = OVERPASS_MIRRORS,
                  cache_dir: Optional[str] = None) -> List[Dict[str, str]]:
