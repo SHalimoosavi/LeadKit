@@ -26,3 +26,8 @@ leadkit-output/
 leadkit-data/
 leadkit-leads.sqlite3
 leadkit-dashboard.json
+
+# Local configuration may contain provider credentials
+leadkit.toml
+.env
+.env.*
