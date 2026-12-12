@@ -22,6 +22,20 @@ NOTICE = ("Compliance reminder: use public business information responsibly. Con
           "DPDP Act, GDPR where applicable, WhatsApp Business policies, and local anti-spam rules. "
           "This is general information, not legal advice. LeadKit never sends messages automatically.")
 
+_SUPPORTED_AUTO_SOURCES = {
+    "osm", "wikidata", "hackernews", "remoteok", "weworkremotely",
+    "github_issues", "csv", "data_gov_in", "geoapify",
+}
+_UNIMPLEMENTED_SOURCES = {"google_places", "foursquare", "here"}
+
+
+def _auto_source(value: str) -> str:
+    if value in _UNIMPLEMENTED_SOURCES:
+        raise argparse.ArgumentTypeError("{} is not implemented".format(value))
+    if value not in _SUPPORTED_AUTO_SOURCES:
+        raise argparse.ArgumentTypeError("unknown source {!r}".format(value))
+    return value
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="leadkit", description="Free, local-first lead toolkit.")
@@ -33,8 +47,8 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--category")
     discover.add_argument("--radius", type=float, default=None)
     discover.add_argument("--csv", dest="csv_path")
-    discover.add_argument("--provider", choices=("osm",), default=None)
-    discover.add_argument("--api-key", default=None, help="Google Places API key; optional provider only")
+    discover.add_argument("--provider", choices=("osm", "google-places", "foursquare", "here"),
+                          default=None, help=argparse.SUPPRESS)
     discover.add_argument("--out", default="leads.csv")
     discover.add_argument("--dry-run", action="store_true")
     discover.add_argument("--verbose", action="store_true")
@@ -77,8 +91,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--city")
     run.add_argument("--category")
     run.add_argument("--radius", type=float, default=None)
-    run.add_argument("--provider", choices=("osm", "google-places"), default=None)
-    run.add_argument("--api-key", default=None)
+    run.add_argument("--provider", choices=("osm", "google-places", "foursquare", "here"),
+                     default=None, help=argparse.SUPPRESS)
     run.add_argument("--sender", default="")
     run.add_argument("--brand", default="")
     run.add_argument("--theme", choices=("clinic", "restaurant", "salon", "gym", "coaching", "generic"), default=None)
@@ -98,9 +112,9 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--verbose", action="store_true")
     auto = sub.add_parser("auto", help="run configured multi-source lead discovery")
     auto.add_argument("--db", default=None, help="local SQLite database path")
-    auto.add_argument("--source", action="append", choices=(
-        "osm", "wikidata", "hackernews", "remoteok", "weworkremotely",
-        "github_issues", "csv", "data_gov_in", "geoapify"))
+    auto.add_argument("--source", action="append", type=_auto_source,
+                      help="repeatable source ID (supported: osm, wikidata, hackernews, remoteok, "
+                           "weworkremotely, github_issues, csv, data_gov_in, geoapify)")
     auto.add_argument("--dry-run", action="store_true")
     auto.add_argument("--verbose", action="store_true")
     export = sub.add_parser("export", help="export local leads for the web dashboard")
@@ -310,22 +324,23 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise ValueError("run requires --city and --category")
             if not args.sender.strip() or not args.brand.strip():
                 raise ValueError("run requires --sender and --brand")
+            discovery_config = settings.get("discovery", {})
+            provider = args.provider or discovery_config.get("provider", "osm")
+            if provider != "osm":
+                raise ValueError("{} provider is not implemented".format(provider))
             if args.dry_run:
                 print("Dry run: would discover {} leads in {} and run audit, demo and pitch stages; no network or files.".format(args.category, args.city))
                 return 0
-            discovery_config = settings.get("discovery", {})
             audit_config = settings.get("audit", {})
             outreach_config = settings.get("outreach", {})
             demo_config = settings.get("demo", {})
             pitch_config = settings.get("pitch", {})
             general_config = settings.get("general", {})
             radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
-            provider = args.provider or discovery_config.get("provider", "osm")
-            api_key = args.api_key or os.environ.get("GOOGLE_PLACES_API_KEY", "")
             pagespeed_key = args.pagespeed_key or os.environ.get("PAGESPEED_API_KEY", "")
             summary = run_pipeline(
                 city=args.city, category=args.category, radius_km=radius,
-                provider=provider, api_key=api_key,
+                provider=provider, api_key="",
                 country_code=args.cc or str(general_config.get("country_code", "91")),
                 sender=args.sender, brand=args.brand,
                 theme=args.theme or demo_config.get("theme", "generic"),
@@ -347,6 +362,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             discovery_config = settings.get("discovery", {})
             radius = args.radius if args.radius is not None else float(discovery_config.get("radius_km", 15))
             provider = args.provider or discovery_config.get("provider", "osm")
+            if not args.csv_path and provider != "osm":
+                raise ValueError("{} provider is not implemented".format(provider))
             if args.dry_run and not args.csv_path:
                 if not args.city or not args.category:
                     raise ValueError("discover requires --city and --category (or --csv)")
