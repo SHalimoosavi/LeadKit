@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import html
 import json
-import math
 import random
 import re
 import sys
@@ -145,7 +144,10 @@ class OSMDiscovery:
                 raw = self._fetch(NOMINATIM_URL + "?" + query, None, 20)
                 break
             except urllib.error.HTTPError as exc:
-                raw_body = exc.read(8_000_000)
+                try:
+                    raw_body = exc.read(8_000_000)
+                except (AttributeError, KeyError, OSError):
+                    raw_body = b""
                 last_error = self._provider_error("Nominatim", exc.code, raw_body)
                 if exc.code not in (429, 502, 503, 504) or attempt == 2:
                     break
@@ -323,7 +325,6 @@ class OSMDiscovery:
             address = self._address(tags, city)
             normalized_name = _normal(tags["name"])
             phone = re.sub(r"\D", "", tags.get("phone", tags.get("contact:phone", "")))
-            normalized_address = _normal(address)
             location_key: tuple[object, ...] = (
                 "coords", round(float(elat), 4), round(float(elon), 4))
             identity = (normalized_name, phone, location_key)
