@@ -1,3 +1,4 @@
+import pytest
 import multiprocessing
 import leadkit.outreach_guard as guard_module
 import json
@@ -143,3 +144,17 @@ def test_dashboard_reservations_consume_cap_and_confirm_or_cancel(tmp_path):
     assert guard.cancel_reservation(second) is True
     assert guard.daily_status()["pending"] == 0
     assert guard.cancel_reservation(second) is False
+
+
+def test_reserved_send_respects_daily_cap_if_limit_is_lowered(tmp_path):
+    guard = OutreachGuard(suppressed=set(), state_path=str(tmp_path / "lowered.json"), daily_cap=2)
+    already_sent = {"name": "Sent Clinic", "phone": "+91 00000 00001"}
+    reserved = {"name": "Reserved Clinic", "phone": "+91 00000 00002"}
+    guard.record_sent(already_sent)
+    guard.reserve(reserved, {"message": "Hello", "wa_link": "https://wa.me/910000000002"})
+    guard.daily_cap = 1
+    with pytest.raises(RuntimeError, match="blocked"):
+        guard.record_sent(reserved)
+    status = guard.daily_status()
+    assert status["sent_today"] == 1
+    assert status["pending"] == 0

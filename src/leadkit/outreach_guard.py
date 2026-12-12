@@ -216,7 +216,8 @@ class OutreachGuard:
             reserved = key in pending
             if reserved:
                 del pending[key]
-                if self._blocked(lead, state, check_daily=False):
+                today_count = int(state.get("daily", {}).get(date.today().isoformat(), 0) or 0)
+                if today_count >= self.daily_cap or self._blocked(lead, state, check_daily=False):
                     self._write_state(state)
                     raise RuntimeError("Outreach guard blocked this lead")
             elif self._blocked(lead, state):
