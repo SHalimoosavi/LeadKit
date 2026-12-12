@@ -262,7 +262,7 @@ class LeadStore:
     def upsert(self, lead: Mapping[str, Any]) -> str:
         lead_id = _fingerprint(lead)
         now = _now()
-        values = {
+        values: Dict[str, Any] = {
             "kind": _text(lead.get("kind") or "supply"),
             "source": _text(lead.get("source") or "unknown"),
             "sources": json.dumps([_text(lead.get("source") or "unknown")]),
