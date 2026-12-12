@@ -30,6 +30,7 @@ def _public_dns(monkeypatch):
 
 
 def test_validate_url_accepts_public_host_and_rejects_credentials(monkeypatch):
+    _public_dns(monkeypatch)
     assert validate_url("example.test").scheme == "https"
     with pytest.raises(AuditError, match="credentials"):
         validate_url("https://user:pass@example.test")
