@@ -59,7 +59,7 @@ leadkit auto --dry-run
 leadkit auto
 leadkit stats --db "$HOME/.leadkit/leads.sqlite3"
 leadkit export --dashboard "$HOME/leadkit-dashboard.json"
-leadkit suppress add +919876543210
+leadkit suppress add +91 00000 00001
 leadkit suppress list
 ```
 
