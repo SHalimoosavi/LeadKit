@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import math
 import random
 import re
 import sys
@@ -328,7 +329,7 @@ class OSMDiscovery:
                 elements = elements[:limit]
                 break
         leads: List[Dict[str, str]] = []
-        seen: set[tuple[str, str, tuple[object, ...]]] = set()
+        seen: List[Tuple[str, str, float, float]] = []
         for element in elements:
             tags = element.get("tags") or {}
             if tags.get("website") or tags.get("contact:website") or not tags.get("name"):
@@ -340,12 +341,24 @@ class OSMDiscovery:
             address = self._address(tags, city)
             normalized_name = _normal(tags["name"])
             phone = re.sub(r"\D", "", tags.get("phone", tags.get("contact:phone", "")))
-            location_key: tuple[object, ...] = (
-                "coords", round(float(elat), 4), round(float(elon), 4))
-            identity = (normalized_name, phone, location_key)
-            if identity in seen:
+            latitude, longitude = float(elat), float(elon)
+            duplicate = False
+            for previous_name, previous_phone, previous_lat, previous_lon in seen:
+                if previous_name != normalized_name:
+                    continue
+                phone_matches = bool(phone and previous_phone and phone == previous_phone)
+                lat1, lat2 = math.radians(latitude), math.radians(previous_lat)
+                delta_lat = lat2 - lat1
+                delta_lon = math.radians(previous_lon - longitude)
+                haversine = (math.sin(delta_lat / 2) ** 2
+                             + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2)
+                distance_m = 6_371_000 * 2 * math.asin(min(1.0, math.sqrt(haversine)))
+                if phone_matches or distance_m < 25.0:
+                    duplicate = True
+                    break
+            if duplicate:
                 continue
-            seen.add(identity)
+            seen.append((normalized_name, phone, latitude, longitude))
             leads.append({
                 "name": tags["name"], "website": "",
                 "phone": tags.get("phone", tags.get("contact:phone", "")),
