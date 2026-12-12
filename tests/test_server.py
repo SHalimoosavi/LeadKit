@@ -100,16 +100,28 @@ def test_api_discover_leads_status_pitch_suppression_and_export(running_server, 
     status, updated, _headers = call(
         base, "/api/leads/" + lead_id, token, "PATCH", {"status": "contacted"})
     assert status == 200 and updated["lead"]["status"] == "contacted"
+    status, _invalid, _headers = call(
+        base, "/api/leads/" + lead_id, token, "PATCH", {"status": "administrator"})
+    assert status == 400
+    status, _missing, _headers = call(base, "/api/leads/not-a-real-id", token)
+    assert status == 404
     status, draft, _headers = call(
         base, "/api/pitch", token, "POST",
         {"lead_id": lead_id, "sender": "Ali", "brand": "Studio"})
     assert status == 200 and draft["draft"]["wa_link"].startswith("https://wa.me/")
+    status, _invalid_language, _headers = call(
+        base, "/api/pitch", token, "POST",
+        {"lead_id": lead_id, "sender": "Ali", "brand": "Studio", "language": "fr"})
+    assert status == 400
     status, exported, _headers = call(base, "/api/export", token)
     assert status == 200 and len(exported["leads"]) == 1
     status, _suppression, _headers = call(
         base, "/api/suppress", token, "POST",
         {"action": "add", "value": "+91 00000 00001"})
     assert status == 200
+    status, _invalid_suppression, _headers = call(
+        base, "/api/suppress", token, "POST", {"action": "delete", "value": "x"})
+    assert status == 400
     status, blocked, _headers = call(
         base, "/api/pitch", token, "POST",
         {"lead_id": lead_id, "sender": "Ali", "brand": "Studio"})
@@ -157,3 +169,29 @@ def test_server_rejects_non_loopback_bind_and_invalid_status(tmp_path, running_s
     status, body, _headers = call(
         base, "/api/leads/missing", token, "PATCH", {"status": "admin"})
     assert status == 404
+
+
+def test_preflight_and_csv_export(running_server, tmp_path):
+    base, token, server = running_server
+    from leadkit.auto_engine import LeadStore
+    with LeadStore(server.db_path) as store:
+        store.upsert({"name": "Export Demo", "phone": "+91 00000 00009",
+                      "city": "Warangal", "category": "dentist", "score": 90,
+                      "kind": "supply", "source": "osm", "status": "new"})
+    origin = "http://127.0.0.1:{}".format(server.server_port)
+    status, _body, headers = call(base, "/api/health", method="OPTIONS",
+                                  headers={"Origin": origin})
+    assert status == 204
+    assert "PATCH" in headers.get("Access-Control-Allow-Methods", "")
+    status, body, headers = call(base, "/api/export?format=csv", token)
+    assert status == 200
+    assert b"Export Demo" in body
+    assert headers.get_content_type() == "text/csv"
+
+
+def test_discover_and_suppress_validation_errors(running_server):
+    base, token, _server = running_server
+    status, body, _headers = call(base, "/api/discover", token, "POST", {})
+    assert status == 400 and "City and category" in body["error"]
+    status, body, _headers = call(base, "/api/suppress", token, "POST", {})
+    assert status == 400 and "action" in body["error"]
