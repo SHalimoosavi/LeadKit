@@ -8,7 +8,7 @@ from typing import Callable, Dict, Iterable, List, Mapping, Optional
 from urllib.parse import quote
 
 from .demos import normalize_phone, slug
-from .suppression import canonical, lead_keys, load_suppression
+from .suppression import canonical, load_suppression
 from .outreach_guard import OutreachGuard
 
 OPTOUT = {
@@ -122,7 +122,6 @@ def prepare_pitches(leads: Iterable[Mapping[str, object]], sender: str, brand: s
     eligible = [lead for lead in leads
                 if int(str(lead.get("score", 0) or 0)) >= min_score]
     for lead in guard.filter(eligible):
-            continue
         number = normalize_phone(str(lead.get("phone", "")), country_code)
         email = str(lead.get("email", "")).strip()
         key = lead_key(lead)
@@ -177,7 +176,6 @@ def walk_pitches(rows: Iterable[Mapping[str, object]], state_path: str = "outrea
         if not row.get("wa_link") or not guard.is_allowed(row):
             continue
         link = str(row["wa_link"])
-        key = str(row.get("key", ""))
         print("\\n{} — score {}\\n{}".format(
             row.get("name", ""), row.get("score", ""), row.get("message", "")))
         if opener:
