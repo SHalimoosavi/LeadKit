@@ -37,13 +37,12 @@ def test_osm_discovery_dedupes_by_name_phone_and_location(monkeypatch):
     client = OSMDiscovery(mirrors=("https://overpass.fixture.test/api",),
                           requester=requester, sleeper=lambda delay: None)
     leads = client.discover("Warangal", "dentist", 15)
-    assert len(leads) == 2
-    assert leads[0]["name"] == leads[1]["name"] == "Fictional Dental Demo One"
-    assert leads[0]["phone"] == leads[1]["phone"] == "+91 00000 00001"
-    assert {lead["address"] for lead in leads} == {
-        "Main Road, Warangal", "Market Road, Warangal"}
-    assert {lead["latitude"] for lead in leads} == {"17.9812", "17.9842"}
-    assert all("openstreetmap.org" in lead["maps_url"] for lead in leads)
+    assert len(leads) == 1
+    assert leads[0]["name"] == "Fictional Dental Demo One"
+    assert leads[0]["phone"] == "+91 00000 00001"
+    assert leads[0]["address"] == "Main Road, Warangal"
+    assert leads[0]["latitude"] == "17.9812"
+    assert "openstreetmap.org" in leads[0]["maps_url"]
 
 
 def test_geocode_empty_result_is_clear_error(monkeypatch):

@@ -30,8 +30,9 @@ def test_overpass_html_error_reports_mirror_status_and_clean_excerpt(tmp_path):
 
 
 @pytest.mark.parametrize("body", [b"", b'{"elements":['])
-def test_overpass_empty_and_truncated_json_are_reported(tmp_path, body):
+def test_overpass_empty_and_truncated_json_are_reported(tmp_path, body, monkeypatch):
     mirror = "https://mirror-invalid.example/api"
+    monkeypatch.setitem(discovery._mirror_cooldowns, mirror, 0.0)
     client = OSMDiscovery(mirrors=(mirror,), requester=lambda *a: body,
                           sleeper=lambda _: None, cache_dir=str(tmp_path), jitter=lambda *_: 0)
     with pytest.raises(DiscoveryError) as error:
