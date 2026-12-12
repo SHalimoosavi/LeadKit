@@ -18,5 +18,6 @@ def test_every_registered_source_has_terms_rate_auth_and_legal_status():
         assert isinstance(data.get("auth_required"), bool)
         assert isinstance(data.get("enabled_by_default"), bool)
         assert data.get("legal_status")
-        assert (source_docs / slug / "source.toml").read_text(encoding="utf-8") == (
-            root / slug / "source.toml").read_text(encoding="utf-8")
+        source_folder = "openstreetmap" if slug == "osm" else slug
+        assert (source_docs / source_folder / "source.toml").read_text(encoding="utf-8") == (
+            root / source_folder / "source.toml").read_text(encoding="utf-8")
