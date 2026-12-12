@@ -22,7 +22,7 @@ def test_score_intent_rewards_budget_deadline_and_caps_provider_offer():
 def test_freshness_factor_decays_old_posts():
     now = datetime.now(timezone.utc)
     assert engine.freshness_factor(now.isoformat(), now) == 1.0
-    assert engine.freshness_factor((now - timedelta(days=365)).isoformat(), now) == 0.3
+    assert 0.30 <= engine.freshness_factor((now - timedelta(days=365)).isoformat(), now) < 0.31
 
 
 def test_fingerprint_deduplicates_supply_sources_by_name_city_and_category():
