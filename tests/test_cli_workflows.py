@@ -7,7 +7,7 @@ from leadkit.cli import main
 
 def test_pitch_command_writes_optout_draft(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    rows = [{"name": "Dental One", "phone": "9876543210", "email": "",
+    rows = [{"name": "Dental One", "phone": "+91 00000 00001", "email": "",
              "status": "no_website", "score": 100, "issues": []}]
     (tmp_path / "audit.json").write_text(json.dumps(rows), encoding="utf-8")
     assert main(["pitch", "audit.json", "--sender", "Ali", "--brand", "Studio",
@@ -38,7 +38,7 @@ def test_suppress_requires_value_and_verbose_reports_error(tmp_path, monkeypatch
 def test_discover_csv_import_uses_normalized_schema(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "source.csv").write_text(
-        "title,phoneUnformatted,categoryName\nDental One,9876543210,dentist\n",
+        "title,phoneUnformatted,categoryName\nDental One,+91 00000 00001,dentist\n",
         encoding="utf-8")
     assert main(["discover", "--csv", "source.csv", "--out", "leads.csv"]) == 0
     with (tmp_path / "leads.csv").open(newline="", encoding="utf-8") as stream:
@@ -66,7 +66,7 @@ def test_demo_and_pitch_read_config_defaults(tmp_path, monkeypatch):
               'output_dir = "configured-demos"\nmin_score = 80\n'
               '[pitch]\nlanguage = "te"\noutput = "configured-pitches.csv"\nmin_score = 40\n')
     (tmp_path / "leadkit.toml").write_text(config, encoding="utf-8")
-    rows = [{"name": "Clinic", "phone": "9876543210", "status": "no_website",
+    rows = [{"name": "Clinic", "phone": "+91 00000 00001", "status": "no_website",
              "score": 100, "issues": []}]
     (tmp_path / "audit.json").write_text(json.dumps(rows), encoding="utf-8")
     assert main(["--config", "leadkit.toml", "demo", "audit.json"]) == 0
