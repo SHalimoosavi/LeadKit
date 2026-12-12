@@ -5,7 +5,7 @@ from leadkit.suppression import canonical, filter_suppressed, load_suppression, 
 
 
 def sample_lead():
-    return {"name": "Example Dental", "phone": "+91 9876543210", "email": "",
+    return {"name": "Example Dental", "phone": "+91 00000 00001", "email": "",
             "status": "no_website", "score": 100, "host": "", "issues": []}
 
 
@@ -21,27 +21,27 @@ def test_pitch_suppression_and_wa_link():
     lead = sample_lead()
     pitches = prepare_pitches([lead], "Ali", "Studio")
     assert len(pitches) == 1
-    assert pitches[0]["wa_link"].startswith("https://wa.me/919876543210?")
-    suppressed = prepare_pitches([lead], "Ali", "Studio", suppressed={"919876543210"})
+    assert pitches[0]["wa_link"].startswith("https://wa.me/+91 00000 00001?")
+    suppressed = prepare_pitches([lead], "Ali", "Studio", suppressed={"+91 00000 00001"})
     assert suppressed == []
 
 
 def test_suppression_normalizes_phone_and_filters(tmp_path):
     path = str(tmp_path / "data" / "suppression.txt")
-    update_suppression("add", "+91 98765 43210", path)
+    update_suppression("add", "+91 00000 00001", path)
     values = load_suppression(path)
-    assert "919876543210" in values
+    assert "+91 00000 00001" in values
     assert filter_suppressed([sample_lead()], values) == []
-    assert canonical("A@EXAMPLE.COM") == "a@example.com"
+    assert canonical("A@EXAMPLE.INVALID") == "a@example.invalid"
 
 
 def test_walk_mode_enforces_daily_cap_and_cooldown(tmp_path, monkeypatch):
     monkeypatch.setattr("leadkit.outreach.shutil.which", lambda command: None)
     state_path = tmp_path / "state.json"
     rows = [
-        {"name": "One", "key": "one", "wa_link": "https://wa.me/919876543210",
+        {"name": "One", "key": "one", "wa_link": "https://wa.me/+91 00000 00001",
          "score": 100, "message": "Hi"},
-        {"name": "Two", "key": "two", "wa_link": "https://wa.me/919876543211",
+        {"name": "Two", "key": "two", "wa_link": "https://wa.me/+91 00000 00002",
          "score": 90, "message": "Hi"},
     ]
     assert walk_pitches(rows, str(state_path), daily_cap=1, input_fn=lambda prompt: "") == 1
