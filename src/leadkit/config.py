@@ -11,6 +11,28 @@ except ImportError:  # Python 3.9-3.10
     tomllib = None  # type: ignore[assignment]
 
 
+def _without_comment(raw: str) -> str:
+    """Remove a TOML comment only when # is outside a quoted string."""
+    quote = ""
+    escaped = False
+    for index, char in enumerate(raw):
+        if escaped:
+            escaped = False
+            continue
+        if quote == '"' and char == "\\":
+            escaped = True
+            continue
+        if quote:
+            if char == quote:
+                quote = ""
+            continue
+        if char in ('"', "'"):
+            quote = char
+        elif char == "#":
+            return raw[:index].rstrip()
+    return raw.strip()
+
+
 def _fallback_toml(text: str) -> Dict[str, Any]:
     """Parse sections and scalar strings, integers, floats and booleans."""
     result: Dict[str, Any] = {}
@@ -29,7 +51,7 @@ def _fallback_toml(text: str) -> Dict[str, Any]:
         if not match:
             raise ValueError("Unsupported TOML syntax on line {}".format(number))
         key, raw = match.groups()
-        raw = raw.split(" #", 1)[0].strip()
+        raw = _without_comment(raw).strip()
         if raw in ("true", "false"):
             value: Any = raw == "true"
         elif re.fullmatch(r"[+-]?\d+", raw):
