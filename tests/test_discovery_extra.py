@@ -42,7 +42,7 @@ def test_retry_after_header_is_bounded():
     headers["Retry-After"] = "120"
     error = urllib.error.HTTPError("https://example.test", 429, "slow", headers, None)
     assert _retry_after(error) == 60.0
-    headers["Retry-After"] = "bad"
+    headers.replace_header("Retry-After", "bad")
     assert _retry_after(error) == 2.0
 
 
