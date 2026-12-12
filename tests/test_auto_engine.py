@@ -203,8 +203,10 @@ def test_wikidata_skips_unsupported_category():
 
 
 def test_data_gov_requires_key_and_normalizes_records(monkeypatch):
-    with pytest.raises(engine.AutoEngineError, match="resource_id"):
+    with pytest.raises(engine.AutoEngineError, match="license_confirmed"):
         engine.collect_data_gov({}, "Warangal", "dentist")
+    with pytest.raises(engine.AutoEngineError, match="resource_id"):
+        engine.collect_data_gov({"license_confirmed": True}, "Warangal", "dentist")
     monkeypatch.setattr(engine, "_json", lambda *a, **k: {
         "records": [{"business_name": "Public Clinic", "city": "Warangal",
                      "phone": "9876543210", "category": "clinic"}]})
